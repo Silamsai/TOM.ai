@@ -104,6 +104,9 @@ userSchema.methods.comparePassword = async function (candidatePassword) {
 
 // ---- Instance method: generate a signed JWT --------------------------------
 userSchema.methods.generateJWT = function () {
+  if (!process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET is not configured');
+  }
   return jwt.sign(
     { userId: this._id, email: this.email },
     process.env.JWT_SECRET,
@@ -119,6 +122,9 @@ userSchema.methods.toJSON = function () {
   delete obj.verificationOTPExpiry;
   delete obj.resetOTP;
   delete obj.resetOTPExpiry;
+  delete obj.googleToken;
+  delete obj.googleRefreshToken;
+  delete obj.tokens;
   delete obj.__v;
   return obj;
 };

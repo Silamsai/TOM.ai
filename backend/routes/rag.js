@@ -1,6 +1,7 @@
 const express = require('../config/expressCompat');
 const router = express.Router();
 const authMiddleware = require('../middleware/auth');
+const { rateLimit } = require('../middleware/rateLimit');
 const PersonalDocument = require('../models/PersonalDocument');
 const { indexPersonalDocument, deletePersonalDocument } = require('../services/ragService');
 
@@ -17,7 +18,7 @@ router.use(authMiddleware);
 // ============================================================
 // POST /api/rag/upload
 // ============================================================
-router.post('/upload', upload.single('file'), async (req, res, next) => {
+router.post('/upload', rateLimit({ windowMs: 60_000, max: 10, keyPrefix: 'rag' }), upload.single('file'), async (req, res, next) => {
   try {
     if (!req.file) {
       return res.status(400).json({ success: false, message: 'No file provided.' });

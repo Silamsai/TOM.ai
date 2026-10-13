@@ -1,4 +1,4 @@
-/* ── Admin Panel ─────────────────────────────────────────────────── */
+/* â”€â”€ Admin Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
 :root {
@@ -7,8 +7,8 @@
   --adm-card:      rgba(255,255,255,0.04);
   --adm-border:    rgba(255,255,255,0.08);
   --adm-border2:   rgba(255,255,255,0.12);
-  --adm-accent:    #7c6cfc;
-  --adm-accent2:   #a78bfa;
+  --adm-accent:    var(--grey-300);
+  --adm-accent2:   var(--grey-400);
   --adm-green:     #22c55e;
   --adm-red:       #ef4444;
   --adm-yellow:    #f59e0b;
@@ -20,7 +20,7 @@
   --adm-sidebar-w: 220px;
 }
 
-/* ── Layout ── */
+/* â”€â”€ Layout â”€â”€ */
 .adm-root { display:flex; min-height:100vh; background:var(--adm-bg); font-family:'Inter',sans-serif; color:var(--adm-text); }
 
 .adm-sidebar {
@@ -67,7 +67,7 @@
 }
 .adm-logout-btn:hover { background:rgba(239,68,68,0.22); }
 
-/* ── Main content ── */
+/* â”€â”€ Main content â”€â”€ */
 .adm-main { flex:1; display:flex; flex-direction:column; min-width:0; }
 
 .adm-topbar {
@@ -90,7 +90,7 @@
 
 .adm-content { padding:28px; flex:1; }
 
-/* ── Login ── */
+/* â”€â”€ Login â”€â”€ */
 .adm-glow {
   position: fixed;
   top: 0; left: 0;
@@ -125,7 +125,7 @@
 .adm-login-title { font-size:22px; font-weight:700; text-align:center; margin-bottom:4px; }
 .adm-login-sub   { font-size:13px; color:var(--adm-dim); text-align:center; margin-bottom:28px; }
 
-/* ── Forms ── */
+/* â”€â”€ Forms â”€â”€ */
 .adm-field { margin-bottom:16px; }
 .adm-label { display:block; font-size:12px; font-weight:600; color:var(--adm-muted); margin-bottom:6px; letter-spacing:.4px; text-transform:uppercase; }
 .adm-input {
@@ -143,7 +143,7 @@ textarea.adm-input { resize:vertical; min-height:80px; }
   padding:10px 20px; border-radius:9px; border:none; cursor:pointer;
   font-size:13.5px; font-weight:600; font-family:inherit; transition:.18s;
 }
-.adm-btn-primary { background:linear-gradient(135deg,#7c6cfc,#a78bfa); color:#fff; }
+.adm-btn-primary { background:linear-gradient(135deg,var(--grey-300),var(--grey-400)); color:#fff; }
 .adm-btn-primary:hover { opacity:.9; transform:translateY(-1px); box-shadow:0 4px 16px rgba(124,108,252,.35); }
 .adm-btn-secondary { background:rgba(255,255,255,0.07); color:var(--adm-text); border:1px solid var(--adm-border2); }
 .adm-btn-secondary:hover { background:rgba(255,255,255,0.12); }
@@ -154,7 +154,7 @@ textarea.adm-input { resize:vertical; min-height:80px; }
 .adm-btn:disabled { opacity:.45; cursor:not-allowed; transform:none !important; }
 .adm-btn-full { width:100%; }
 
-/* ── Cards / Sections ── */
+/* â”€â”€ Cards / Sections â”€â”€ */
 .adm-section { margin-bottom:28px; }
 .adm-section-title { font-size:16px; font-weight:700; margin-bottom:4px; }
 .adm-section-sub   { font-size:13px; color:var(--adm-dim); margin-bottom:18px; }
@@ -164,7 +164,7 @@ textarea.adm-input { resize:vertical; min-height:80px; }
   border-radius:var(--adm-radius); padding:20px; margin-bottom:16px;
 }
 
-/* ── MCP Grid ── */
+/* â”€â”€ MCP Grid â”€â”€ */
 .adm-mcp-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:14px; }
 
 .adm-mcp-card {
@@ -189,7 +189,7 @@ textarea.adm-input { resize:vertical; min-height:80px; }
 
 .adm-mcp-actions { display:flex; gap:6px; margin-top:10px; }
 
-/* ── AI Provider Cards ── */
+/* â”€â”€ AI Provider Cards â”€â”€ */
 .adm-providers { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px; }
 .adm-provider-chip {
   padding:8px 16px; border-radius:9px; border:1px solid var(--adm-border2);
@@ -205,7 +205,7 @@ textarea.adm-input { resize:vertical; min-height:80px; }
 }
 .adm-ai-status-dot { width:8px; height:8px; border-radius:50%; background:var(--adm-green); box-shadow:0 0 8px var(--adm-green); }
 
-/* ── RAG toggle ── */
+/* â”€â”€ RAG toggle â”€â”€ */
 .adm-toggle-row { display:flex; align-items:center; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--adm-border); }
 .adm-toggle-label { font-size:14px; font-weight:500; }
 .adm-toggle-sub   { font-size:12px; color:var(--adm-dim); }
@@ -225,7 +225,7 @@ textarea.adm-input { resize:vertical; min-height:80px; }
 }
 .adm-toggle input:checked ~ .adm-toggle-thumb { left:23px; }
 
-/* ── Modal ── */
+/* â”€â”€ Modal â”€â”€ */
 .adm-overlay {
   position:fixed; inset:0; background:rgba(0,0,0,.65); z-index:1000;
   display:flex; align-items:center; justify-content:center; padding:20px;
@@ -246,7 +246,7 @@ textarea.adm-input { resize:vertical; min-height:80px; }
 .adm-modal-body  { padding:0 24px 24px; }
 .adm-modal-actions { display:flex; gap:10px; justify-content:flex-end; padding-top:10px; }
 
-/* ── Logo upload ── */
+/* â”€â”€ Logo upload â”€â”€ */
 .adm-logo-upload {
   display:flex; align-items:center; gap:14px; margin-bottom:8px;
 }
@@ -259,7 +259,7 @@ textarea.adm-input { resize:vertical; min-height:80px; }
 .adm-logo-preview .mcp-svg-wrapper svg { width:32px; height:32px; }
 .adm-upload-hint { font-size:11.5px; color:var(--adm-dim); margin-top:4px; }
 
-/* ── Alert/Toast ── */
+/* â”€â”€ Alert/Toast â”€â”€ */
 .adm-toast {
   position:fixed; bottom:24px; right:24px; z-index:9999;
   padding:12px 20px; border-radius:10px; font-size:13.5px; font-weight:500;
@@ -269,7 +269,7 @@ textarea.adm-input { resize:vertical; min-height:80px; }
 .adm-toast.success { background:#16301e; border:1px solid #22c55e44; color:#4ade80; }
 .adm-toast.error   { background:#2d1515; border:1px solid #ef444444; color:#f87171; }
 
-/* ── Select ── */
+/* â”€â”€ Select â”€â”€ */
 .adm-select {
   width:100%; padding:10px 14px; border-radius:9px;
   background:rgba(255,255,255,0.06); border:1px solid var(--adm-border2);
@@ -279,7 +279,7 @@ textarea.adm-input { resize:vertical; min-height:80px; }
 .adm-select:focus { border-color:var(--adm-accent); }
 .adm-select option { background:#1a1a28; }
 
-/* ── Stats row ── */
+/* â”€â”€ Stats row â”€â”€ */
 .adm-stats { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:14px; margin-bottom:28px; }
 .adm-stat-card {
   background:rgba(255,255,255,0.04); border:1px solid var(--adm-border);
@@ -288,13 +288,13 @@ textarea.adm-input { resize:vertical; min-height:80px; }
 .adm-stat-num  { font-size:28px; font-weight:700; color:var(--adm-accent2); }
 .adm-stat-label{ font-size:12px; color:var(--adm-dim); margin-top:4px; }
 
-/* ── Divider ── */
+/* â”€â”€ Divider â”€â”€ */
 .adm-divider { height:1px; background:var(--adm-border); margin:20px 0; }
 
-/* ── Error msg ── */
+/* â”€â”€ Error msg â”€â”€ */
 .adm-error { color:#f87171; font-size:13px; padding:8px 12px; background:rgba(239,68,68,.1); border-radius:7px; margin-top:10px; }
 
-/* ── AI Active Badge ── */
+/* â”€â”€ AI Active Badge â”€â”€ */
 .adm-ai-active-badge {
   font-size: 9px; font-weight: 700; letter-spacing: .5px;
   color: #000; background: var(--adm-green);
@@ -305,7 +305,7 @@ textarea.adm-input { resize:vertical; min-height:80px; }
   box-shadow: 0 0 12px rgba(34, 197, 94, 0.15);
 }
 
-/* ── Responsive ── */
+/* â”€â”€ Responsive â”€â”€ */
 @media (max-width:700px) {
   .adm-sidebar { display:none; }
   .adm-content { padding:16px; }

@@ -5,8 +5,20 @@ const { OTP_VALIDITY_MINUTES } = require('../config/constants');
  * @returns {string} 6-digit OTP string (padded with leading zeros if needed)
  */
 const generateOTP = () => {
-  const otp = Math.floor(100000 + Math.random() * 900000);
-  return String(otp);
+  // Prefer Web Crypto (Workers) / Node crypto; fall back only if unavailable
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      return String(100000 + (buf[0] % 900000));
+    }
+  } catch { /* fall through */ }
+  try {
+    const nodeCrypto = require('crypto');
+    return String(nodeCrypto.randomInt(100000, 1000000));
+  } catch {
+    return String(100000 + Math.floor(Math.random() * 900000));
+  }
 };
 
 /**

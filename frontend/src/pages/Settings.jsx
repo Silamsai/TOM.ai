@@ -1,8 +1,7 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import LoadingSpinner from '../components/LoadingSpinner';
-import InteractiveLogo from '../components/InteractiveLogo';
-import { ConnectModal } from '../components/ChatSidebar';
+import AppShell from '../components/layout/AppShell';
 import { getCurrentUser, updateProfile } from '../services/api';
 import {
   getToken,
@@ -30,12 +29,6 @@ import {
   Palette,
   Flame,
   Heart,
-  ArrowLeft,
-  Sun,
-  Moon,
-  Link as LinkIcon,
-  User,
-  LogOut,
   CheckCircle,
   AlertCircle
 } from 'lucide-react';
@@ -59,27 +52,6 @@ const formatDate = (d) => {
 const Settings = () => {
   const navigate = useNavigate();
   const isLoggedIn = !!getToken();
-  const user = getUser();
-  const guest = getGuestProfile();
-  const initials = ((user?.name || guest?.name || 'G')
-    .split(' ').map(w => w[0]).join('').toUpperCase().substring(0, 2));
-
-  /* ── Profile dropdown ── */
-  const [showProfileDropdown, setShowProfileDropdown] = useState(false);
-  const profileDropdownRef = useRef(null);
-
-  useEffect(() => {
-    const handleProfileClickOutside = (event) => {
-      if (profileDropdownRef.current && !profileDropdownRef.current.contains(event.target)) {
-        setShowProfileDropdown(false);
-      }
-    };
-    document.addEventListener('mousedown', handleProfileClickOutside);
-    return () => document.removeEventListener('mousedown', handleProfileClickOutside);
-  }, []);
-
-  // Layout state
-  const [connectOpen, setConnectOpen] = useState(false);
 
   const [activeTab, setActiveTab] = useState('profile');
   const [loading, setLoading] = useState(isLoggedIn);
@@ -362,7 +334,7 @@ const Settings = () => {
                 style={{
                   padding: '16px',
                   borderRadius: '12px',
-                  border: aiPersona === p.id ? '2px solid #4f46e5' : '1px solid rgba(255,255,255,0.08)',
+                  border: aiPersona === p.id ? '2px solid var(--border-focus)' : '1px solid var(--border)',
                   background: aiPersona === p.id ? 'rgba(79,70,229,0.08)' : 'rgba(255,255,255,0.02)',
                   cursor: 'pointer',
                   transition: 'all 0.2s ease',
@@ -506,83 +478,8 @@ const Settings = () => {
   };
 
   return (
-    <div className="settings-standalone-page">
-
-      {/* ── Settings top navbar ── */}
-      <header className="settings-topbar">
-        <div className="settings-topbar-left">
-          <Link to="/chat" className="settings-back-btn" title="Back to Chat" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <ArrowLeft size={16} />
-            <span>Back</span>
-          </Link>
-          <div className="settings-topbar-logo">
-            <InteractiveLogo width={24} height={24} />
-            <span>Settings</span>
-          </div>
-        </div>
-
-        <div className="settings-topbar-right">
-          <button
-            className="chat-nav-icon-btn"
-            onClick={() => setThemeState(theme === 'dark' ? 'light' : 'dark')}
-            title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
-            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-          >
-            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
-
-          <button
-            id="settings-connect-btn"
-            className="chat-topbar-connect-btn"
-            title="Connect integrations"
-            onClick={() => setConnectOpen(true)}
-            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
-          >
-            <LinkIcon size={13} />
-            <span>Connect</span>
-          </button>
-
-          {/* User avatar with profile dropdown */}
-          <div className="chat-profile-wrapper" ref={profileDropdownRef}>
-            <div className="chat-user-avatar" title={user?.name || guest?.name || 'Guest'} onClick={() => setShowProfileDropdown(v => !v)} style={{ cursor: 'pointer' }}>
-              {user?.picture ? (
-                <img src={user.picture} alt={user.name} width="32" height="32" style={{ borderRadius: '50%', objectFit: 'cover' }} />
-              ) : (
-                <span>{initials}</span>
-              )}
-            </div>
-
-            {showProfileDropdown && (
-              <div className="chat-profile-dropdown">
-                <div className="chat-profile-dropdown-header">
-                  <div className="chat-profile-dropdown-name">{user?.name || guest?.name || 'Guest'}</div>
-                  <div className="chat-profile-dropdown-email">{user?.email || ''}</div>
-                </div>
-                <div className="chat-profile-dropdown-divider" />
-                <button
-                  className="chat-profile-dropdown-item"
-                  onClick={() => { setShowProfileDropdown(false); navigate('/settings'); }}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', width: '100%' }}
-                >
-                  <User size={14} />
-                  <span>Account Settings</span>
-                </button>
-                <button
-                  className="chat-profile-dropdown-item chat-profile-dropdown-logout"
-                  onClick={handleLogout}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', width: '100%' }}
-                >
-                  <LogOut size={14} />
-                  <span>Logout</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* ── Settings body ── */}
-      <div className="settings-body">
+    <AppShell activeTab="/settings" showConnect={isLoggedIn}>
+      <div className="settings-body" style={{ flex: 1, overflow: 'auto' }}>
         <div className="settings-container">
           <nav className="settings-nav" aria-label="Settings sections">
             <div className="settings-nav-title">Settings</div>
@@ -624,9 +521,7 @@ const Settings = () => {
           </div>
         </div>
       </div>
-
-      {connectOpen && <ConnectModal onClose={() => setConnectOpen(false)} />}
-    </div>
+    </AppShell>
   );
 };
 

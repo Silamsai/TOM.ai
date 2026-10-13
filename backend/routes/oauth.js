@@ -21,12 +21,26 @@ const GOOGLE_SCOPES = {
 };
 
 const DEFAULT_REDIRECT_URI = 'http://localhost:3000/auth/google/callback';
-const isValidRedirectUri = (value) => /^https?:\/\/.+/i.test(value || '');
+
+const getAllowedRedirectUris = () => {
+  const list = [
+    DEFAULT_REDIRECT_URI,
+    process.env.GOOGLE_CONNECT_REDIRECT_URI,
+    process.env.GOOGLE_REDIRECT_URI,
+    process.env.FRONTEND_URL ? `${process.env.FRONTEND_URL.replace(/\/$/, '')}/auth/google/callback` : null,
+  ].filter(Boolean);
+  return [...new Set(list)];
+};
+
+const isAllowedRedirectUri = (value) => {
+  if (!value || !/^https?:\/\/.+/i.test(value)) return false;
+  return getAllowedRedirectUris().includes(value);
+};
+
 const resolveConnectRedirectUri = (overrideUri) => {
-  if (isValidRedirectUri(overrideUri)) return overrideUri;
-  if (isValidRedirectUri(process.env.GOOGLE_CONNECT_REDIRECT_URI)) return process.env.GOOGLE_CONNECT_REDIRECT_URI;
-  if (isValidRedirectUri(process.env.GOOGLE_REDIRECT_URI)) return process.env.GOOGLE_REDIRECT_URI;
-  return DEFAULT_REDIRECT_URI;
+  if (isAllowedRedirectUri(overrideUri)) return overrideUri;
+  const allowed = getAllowedRedirectUris();
+  return allowed[0] || DEFAULT_REDIRECT_URI;
 };
 
 // ============================================================
@@ -173,8 +187,15 @@ router.get('/google/auth', authMiddleware, (req, res) => {
 // ============================================================
 router.get('/google/callback', authMiddleware, async (req, res, next) => {
   try {
-    const { code, state: userId } = req.query;
+    const { code, state } = req.query;
     if (!code) return res.status(400).json({ success: false, message: 'Authorization code missing.' });
+
+    // Bind state to the authenticated user — never trust state as a raw userId alone
+    const expectedState = String(req.userId);
+    const connectState = `connect_${req.userId}`;
+    if (state && state !== expectedState && state !== connectState) {
+      return res.status(403).json({ success: false, message: 'Invalid OAuth state.' });
+    }
 
     const tokenResponse = await axios.post('https://oauth2.googleapis.com/token', {
       code,
@@ -197,7 +218,7 @@ router.get('/google/callback', authMiddleware, async (req, res, next) => {
     };
     if (refresh_token) update.googleRefreshToken = refresh_token;
 
-    await User.findByIdAndUpdate(userId, update);
+    await User.findByIdAndUpdate(req.userId, update);
 
     res.status(200).json({ success: true, message: 'Google account connected successfully.' });
   } catch (error) {

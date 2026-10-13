@@ -2,6 +2,7 @@ const express = require('../config/expressCompat');
 const router = express.Router();
 const axios = require('axios');
 const authMiddleware = require('../middleware/auth');
+const { rateLimit } = require('../middleware/rateLimit');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 
 // All image routes require authentication
@@ -12,7 +13,7 @@ router.use(authMiddleware);
  * Generates an image by proxying to Pollinations AI.
  * Optionally enhances the user prompt with Gemini before sending.
  */
-router.post('/generate', async (req, res) => {
+router.post('/generate', rateLimit({ windowMs: 60_000, max: 10, keyPrefix: 'image' }), async (req, res) => {
     try {
         const {
             prompt,

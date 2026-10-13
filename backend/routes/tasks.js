@@ -79,6 +79,8 @@ router.post('/create', async (req, res, next) => {
 router.get('/list', async (req, res, next) => {
   try {
     const { status, priority, sortBy = 'createdAt', order = 'desc', page = 1, limit = 20 } = req.query;
+    const ALLOWED_SORT = new Set(['createdAt', 'dueDate', 'priority', 'updatedAt', 'taskName']);
+    const safeSortBy = ALLOWED_SORT.has(sortBy) ? sortBy : 'createdAt';
 
     const filter = { userId: req.userId };
     if (status) filter.status = status;
@@ -89,7 +91,7 @@ router.get('/list', async (req, res, next) => {
 
     const [tasks, total] = await Promise.all([
       Task.find(filter)
-        .sort({ [sortBy]: sortOrder })
+        .sort({ [safeSortBy]: sortOrder })
         .skip(skip)
         .limit(Number(limit))
         .lean(),

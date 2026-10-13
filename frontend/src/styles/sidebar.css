@@ -1,8 +1,8 @@
 /* ============================================================
-   tom.ai — Chat Sidebar Styles (ChatGPT-style)
+   tom.ai â€” Chat Sidebar Styles (ChatGPT-style)
    ============================================================ */
 
-/* ── Sidebar container ── */
+/* â”€â”€ Sidebar container â”€â”€ */
 .chat-sidebar {
   position: fixed;
   top: 0;
@@ -33,7 +33,7 @@
   animation: overlay-in 0.2s ease;
 }
 
-/* ── Top bar: brand + collapse button ── */
+/* â”€â”€ Top bar: brand + collapse button â”€â”€ */
 .sidebar-top-bar {
   display: flex;
   align-items: center;
@@ -73,7 +73,7 @@
   color: var(--white);
 }
 
-/* ── New Chat button ── */
+/* â”€â”€ New Chat button â”€â”€ */
 .sidebar-new-btn {
   margin: 4px 10px 6px;
   display: flex;
@@ -100,7 +100,7 @@
   border-color: rgba(255, 255, 255, 0.14);
 }
 
-/* ── Primary navigation list ── */
+/* â”€â”€ Primary navigation list â”€â”€ */
 .sidebar-nav-list {
   display: flex;
   flex-direction: column;
@@ -164,7 +164,7 @@
   color: rgba(255, 255, 255, 0.75);
 }
 
-/* ── Search box ── */
+/* â”€â”€ Search box â”€â”€ */
 .sidebar-search-box {
   display: flex;
   align-items: center;
@@ -207,7 +207,7 @@
   color: var(--white);
 }
 
-/* ── Divider ── */
+/* â”€â”€ Divider â”€â”€ */
 .sidebar-divider {
   height: 1px;
   background: rgba(255, 255, 255, 0.06);
@@ -215,7 +215,7 @@
   flex-shrink: 0;
 }
 
-/* ── Section label ── */
+/* â”€â”€ Section label â”€â”€ */
 .sidebar-section-label {
   font-size: 11px;
   font-weight: 600;
@@ -226,7 +226,7 @@
   flex-shrink: 0;
 }
 
-/* ── Session list ── */
+/* â”€â”€ Session list â”€â”€ */
 .sidebar-sessions {
   flex: 1;
   overflow-y: auto;
@@ -260,7 +260,7 @@
   white-space: pre-line;
 }
 
-/* ── Individual session row ── */
+/* â”€â”€ Individual session row â”€â”€ */
 .sidebar-session {
   display: flex;
   align-items: center;
@@ -351,13 +351,13 @@
   outline: none;
 }
 
-/* ── Footer ── */
+/* â”€â”€ Footer â”€â”€ */
 .sidebar-footer {
   padding: 6px 8px 12px;
   flex-shrink: 0;
 }
 
-/* ── User row at bottom ── */
+/* â”€â”€ User row at bottom â”€â”€ */
 .sidebar-user-row {
   display: flex;
   align-items: center;
@@ -377,14 +377,14 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
+  background: var(--grey-600);
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--white);
   font-weight: 700;
   font-size: 12px;
-  border: 1.5px solid rgba(255, 255, 255, 0.15);
+  border: 1.5px solid var(--border-strong);
   overflow: hidden;
   flex-shrink: 0;
 }
@@ -414,25 +414,26 @@
   align-items: center;
   gap: 5px;
   padding: 4px 10px;
-  border-radius: 20px;
-  border: 1px solid rgba(167, 139, 250, 0.35);
-  background: rgba(124, 58, 237, 0.12);
-  color: #c4b5fd;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
   font-size: 11.5px;
   font-weight: 600;
   font-family: var(--font-sans);
   text-decoration: none;
-  transition: background 0.15s, color 0.15s;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .sidebar-upgrade-btn:hover {
-  background: rgba(124, 58, 237, 0.25);
+  background: var(--bg-hover);
+  border-color: var(--border-focus);
   color: var(--white);
 }
 
-/* ── Desktop layout (≥1024px) ── */
+/* â”€â”€ Desktop layout (â‰¥1024px) â”€â”€ */
 @media (min-width: 1024px) {
   .chat-sidebar {
     position: relative;
@@ -455,7 +456,7 @@
   }
 }
 
-/* ── Animations ── */
+/* â”€â”€ Animations â”€â”€ */
 @keyframes overlay-in {
   from {
     opacity: 0;
@@ -466,7 +467,7 @@
   }
 }
 
-/* ── MCP Styles ── */
+/* â”€â”€ MCP Styles â”€â”€ */
 .mcp-btn-inner {
   display: inline-flex;
   align-items: center;
@@ -483,7 +484,7 @@
   }
 }
 
-/* ── MCP Modal ── */
+/* â”€â”€ MCP Modal â”€â”€ */
 .mcp-overlay {
   position: fixed;
   inset: 0;
@@ -600,9 +601,9 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  border: 1px solid rgba(99, 102, 241, 0.4);
-  background: rgba(99, 102, 241, 0.15);
-  color: #a5b4fc;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
   transition: all 0.15s;
   white-space: nowrap;
   flex-shrink: 0;
@@ -610,7 +611,7 @@
 }
 
 .mcp-connect-btn:hover:not(.connected) {
-  background: rgba(99, 102, 241, 0.35);
+  background: rgba(255, 255, 255, 0.15);
   color: #fff;
 }
 
@@ -627,7 +628,7 @@
   color: #fca5a5;
 }
 
-/* ── Section Label (Google / Third-Party) ── */
+/* â”€â”€ Section Label (Google / Third-Party) â”€â”€ */
 .mcp-section-label {
   display: flex;
   align-items: center;
@@ -646,7 +647,7 @@
   flex-shrink: 0;
 }
 
-/* ── Connect Google Account button ── */
+/* â”€â”€ Connect Google Account button â”€â”€ */
 .mcp-connect-google-btn {
   display: flex;
   align-items: center;
@@ -679,7 +680,7 @@
   cursor: not-allowed;
 }
 
-/* ── Coming Soon badge ── */
+/* â”€â”€ Coming Soon badge â”€â”€ */
 .mcp-coming-soon-badge {
   display: inline-flex;
   align-items: center;
@@ -706,7 +707,7 @@
   pointer-events: none;
 }
 
-/* ── Auth notice (for guests) ── */
+/* â”€â”€ Auth notice (for guests) â”€â”€ */
 .mcp-auth-notice {
   display: flex;
   align-items: center;
@@ -726,7 +727,7 @@
   opacity: 0.8;
 }
 
-/* ── Loading status ── */
+/* â”€â”€ Loading status â”€â”€ */
 .mcp-loading-status {
   display: flex;
   align-items: center;
@@ -737,7 +738,7 @@
   justify-content: center;
 }
 
-/* ── Disconnect All button ── */
+/* â”€â”€ Disconnect All button â”€â”€ */
 .mcp-disconnect-all {
   margin-left: auto;
   background: none;
@@ -801,10 +802,10 @@
   }
 }
 
-/* ════ MOBILE RESPONSIVENESS ════ */
+/* â•â•â•â• MOBILE RESPONSIVENESS â•â•â•â• */
 @media (max-width: 768px) {
 
-  /* Sidebar: overlay mode on mobile — ensure it slides over content */
+  /* Sidebar: overlay mode on mobile â€” ensure it slides over content */
   .chat-sidebar {
     position: fixed;
     top: 0;
@@ -878,7 +879,7 @@
 }
 
 /* ============================================================
-   LIGHT MODE — sidebar.css overrides
+   LIGHT MODE â€” sidebar.css overrides
    ============================================================ */
 body.light-mode .chat-sidebar {
   background: #ffffff;

@@ -1,24 +1,24 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { generateImage, getImageModels } from '../services/api';
-import ChatSidebar from '../components/ChatSidebar';
-import { getToken, getUser, getGuestProfile, getTheme, setTheme as saveTheme, clearAll } from '../utils/storage';
+import AppShell from '../components/layout/AppShell';
+import { getToken } from '../utils/storage';
 import {
     getOrCreateCurrentSession, setCurrentId,
 } from '../utils/chatSessions';
 import {
     Sparkles, Download, Copy, Trash2, RefreshCw, Image as ImageIcon,
-    ChevronDown, Moon, Sun, LogOut, Menu, Wand2, X, Check,
-    ZoomIn, LayoutGrid, Layers, Square, RectangleHorizontal, RectangleVertical, Monitor,
+    ChevronDown, Wand2, X, Check,
+    ZoomIn, LayoutGrid, Square, RectangleHorizontal, RectangleVertical, Monitor,
 } from 'lucide-react';
 import '../styles/pages.css';
 import '../styles/sidebar.css';
 
 /* ── Defaults ────────────────────────────────────────────────────── */
 const DEFAULT_MODELS = [
-    { id: 'flux', name: 'FLUX', desc: 'Best quality', color: '#7c6cfc' },
-    { id: 'flux-realism', name: 'FLUX Realism', desc: 'Photorealistic', color: '#38bdf8' },
-    { id: 'turbo', name: 'Turbo', desc: 'Fast', color: '#fbbf24' },
+    { id: 'flux', name: 'FLUX', desc: 'Best quality', color: '#a0a0a0' },
+    { id: 'flux-realism', name: 'FLUX Realism', desc: 'Photorealistic', color: '#c8c8c8' },
+    { id: 'turbo', name: 'Turbo', desc: 'Fast', color: '#777777' },
 ];
 const DEFAULT_STYLES = [
     { id: '', label: 'Default' },
@@ -97,15 +97,10 @@ const Lightbox = ({ image, onClose }) => {
 const ImageGen = () => {
     const navigate = useNavigate();
     const token = getToken();
-    const user = getUser();
-    const guest = getGuestProfile();
 
     /* sidebar */
     const [sidebarOpen, setSidebarOpen] = useState(false);
-    const [sessionId, setSessionId] = useState(() => getOrCreateCurrentSession().id);
-    const [theme, setTheme] = useState(getTheme);
-    const [showProfileDropdown, setShowProfileDropdown] = useState(false);
-    const profileDropdownRef = useRef(null);
+    const [, setSessionId] = useState(() => getOrCreateCurrentSession().id);
 
     /* image gen state */
     const [prompt, setPrompt] = useState('');
@@ -132,9 +127,6 @@ const ImageGen = () => {
     const styleDropRef = useRef(null);
     const ratioDropRef = useRef(null);
 
-    const initials = ((user?.name || guest?.name || 'G')
-        .split(' ').map(w => w[0]).join('').toUpperCase().substring(0, 2));
-
     /* ── Load config ── */
     useEffect(() => {
         getImageModels().then(res => {
@@ -147,20 +139,12 @@ const ImageGen = () => {
         }).catch(() => { });
     }, []);
 
-    /* ── Theme ── */
-    useEffect(() => {
-        if (theme === 'light') document.body.classList.add('light-mode');
-        else document.body.classList.remove('light-mode');
-        saveTheme(theme);
-    }, [theme]);
-
     /* ── Click outside dropdowns ── */
     useEffect(() => {
         const handler = (e) => {
             if (modelDropRef.current && !modelDropRef.current.contains(e.target)) setShowModelDrop(false);
             if (styleDropRef.current && !styleDropRef.current.contains(e.target)) setShowStyleDrop(false);
             if (ratioDropRef.current && !ratioDropRef.current.contains(e.target)) setShowRatioDrop(false);
-            if (profileDropdownRef.current && !profileDropdownRef.current.contains(e.target)) setShowProfileDropdown(false);
         };
         document.addEventListener('mousedown', handler);
         return () => document.removeEventListener('mousedown', handler);
@@ -175,7 +159,6 @@ const ImageGen = () => {
         setSessionId(session.id);
         navigate('/chat');
     };
-    const handleLogout = () => { clearAll(); navigate('/login'); };
 
     /* ── Generate ── */
     const handleGenerate = useCallback(async () => {
@@ -268,81 +251,27 @@ const ImageGen = () => {
     const showEmpty = gallery.length === 0 && !generating;
 
     return (
-        <div className="chat-page-v2">
-            {/* ── Sidebar ── */}
-            <ChatSidebar
-                isOpen={sidebarOpen}
-                onClose={() => setSidebarOpen(false)}
-                onSessionChange={handleSessionChange}
-                onNewChat={handleNewChat}
-                isAuthenticated={!!token}
-                userName={user?.name || guest?.name}
-            />
-
-            {/* ── Main ── */}
-            <div className="chat-main-v2">
-
-                {/* ── Header ── */}
-                <header style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', gap: '10px', padding: '0 20px', height: '56px', flexShrink: 0, background: 'rgba(8,8,12,0.92)', backdropFilter: 'blur(16px)' }}>
-                    <button
-                        className="sidebar-icon-btn"
-                        onClick={() => setSidebarOpen(v => !v)}
-                        title="Toggle sidebar"
-                        aria-label="Toggle sidebar"
-                    >
-                        <Menu size={18} />
-                    </button>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1 }}>
-                        <div style={{ width: 28, height: 28, borderRadius: '8px', background: 'linear-gradient(135deg,#7c6cfc,#f472b6)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                            <Wand2 size={14} color="#fff" />
-                        </div>
-                        <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--white, #fff)', letterSpacing: '-0.01em' }}>Image Generator</span>
-                        <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.3)', background: 'rgba(255,255,255,0.06)', borderRadius: '6px', padding: '2px 7px', marginLeft: 4 }}>AI-Powered</span>
-                    </div>
-
-                    {/* Theme toggle */}
-                    <button
-                        className="sidebar-icon-btn"
-                        onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
-                        title="Toggle theme"
-                    >
-                        {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-                    </button>
-
-                    {/* Profile */}
-                    <div ref={profileDropdownRef} style={{ position: 'relative' }}>
-                        <button
-                            className="chat-header-avatar"
-                            onClick={() => setShowProfileDropdown(v => !v)}
-                            aria-label="Profile menu"
-                            style={{ width: 32, height: 32, borderRadius: '50%', background: 'linear-gradient(135deg,#7c6cfc,#38bdf8)', border: 'none', cursor: 'pointer', color: '#fff', fontWeight: 700, fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                        >
-                            {user?.picture
-                                ? <img src={user.picture} alt={user.name} width={32} height={32} style={{ borderRadius: '50%', objectFit: 'cover' }} />
-                                : initials}
-                        </button>
-                        {showProfileDropdown && (
-                            <div className="profile-dropdown" style={{ position: 'absolute', right: 0, top: '40px', background: '#12121e', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '14px', padding: '6px', minWidth: '170px', zIndex: 200, boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }}>
-                                <Link to="/settings" className="profile-menu-item" style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '9px 12px', borderRadius: '9px', color: 'var(--text-dim, rgba(255,255,255,0.6))', textDecoration: 'none', fontSize: '13px', fontWeight: 500 }}>
-                                    <Layers size={14} /> Settings
-                                </Link>
-                                <button onClick={handleLogout} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '9px 12px', borderRadius: '9px', color: '#f472b6', background: 'none', border: 'none', cursor: 'pointer', fontSize: '13px', fontWeight: 500, width: '100%', textAlign: 'left' }}>
-                                    <LogOut size={14} /> Sign out
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                </header>
-
-                {/* ── Scrollable body ── */}
+        <AppShell
+            showSidebar
+            sidebarOpen={sidebarOpen}
+            onSidebarOpenChange={setSidebarOpen}
+            onSessionChange={handleSessionChange}
+            onNewChat={handleNewChat}
+            showConnect={!!token}
+            activeTab="/image-gen"
+            leftExtra={
+                <span style={{ marginLeft: 8, fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    Image
+                </span>
+            }
+        >
                 <div style={{ flex: 1, overflowY: 'auto', padding: '28px 20px 40px', minHeight: 0 }}>
                     <div style={{ maxWidth: 860, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '28px' }}>
 
                         {/* ── Prompt card ── */}
                         <div className="img-prompt-card">
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-                                <Wand2 size={16} style={{ color: '#c084fc' }} />
+                                <Wand2 size={16} style={{ color: 'var(--grey-200)' }} />
                                 <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'rgba(255,255,255,0.9)' }}>Describe your image</h2>
                             </div>
 
@@ -392,7 +321,7 @@ const ImageGen = () => {
                                         onClick={() => { setShowModelDrop(v => !v); setShowStyleDrop(false); setShowRatioDrop(false); }}
                                         type="button"
                                     >
-                                        <span className="img-model-dot" style={{ background: currentModel?.color || '#7c6cfc', boxShadow: `0 0 6px ${currentModel?.color || '#7c6cfc'}` }} />
+                                        <span className="img-model-dot" style={{ background: currentModel?.color || '#a0a0a0' }} />
                                         <span>{currentModel?.name || 'FLUX'}</span>
                                         <ChevronDown size={10} style={{ transform: showModelDrop ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
                                     </button>
@@ -411,7 +340,7 @@ const ImageGen = () => {
                                                         <div style={{ fontSize: '13px', fontWeight: 600 }}>{m.name}</div>
                                                         <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.35)' }}>{m.desc}</div>
                                                     </div>
-                                                    {selectedModel === m.id && <Check size={12} style={{ marginLeft: 'auto', color: '#7c6cfc' }} />}
+                                                    {selectedModel === m.id && <Check size={12} style={{ marginLeft: 'auto', color: '#c8c8c8' }} />}
                                                 </button>
                                             ))}
                                         </div>
@@ -440,7 +369,7 @@ const ImageGen = () => {
                                                     type="button"
                                                 >
                                                     <span>{s.label}</span>
-                                                    {selectedStyle === s.id && <Check size={12} style={{ marginLeft: 'auto', color: '#7c6cfc' }} />}
+                                                    {selectedStyle === s.id && <Check size={12} style={{ marginLeft: 'auto', color: '#c8c8c8' }} />}
                                                 </button>
                                             ))}
                                         </div>
@@ -473,7 +402,7 @@ const ImageGen = () => {
                                                         <div style={{ fontSize: '13px', fontWeight: 600 }}>{r.label}</div>
                                                         <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.35)' }}>{r.width}×{r.height}</div>
                                                     </div>
-                                                    {selectedRatio.id === r.id && <Check size={12} style={{ marginLeft: 'auto', color: '#7c6cfc' }} />}
+                                                    {selectedRatio.id === r.id && <Check size={12} style={{ marginLeft: 'auto', color: '#c8c8c8' }} />}
                                                 </button>
                                             ))}
                                         </div>
@@ -635,15 +564,15 @@ const ImageGen = () => {
                                 <p>Type a description above and hit <strong>Generate</strong> to bring your imagination to life.</p>
                                 <div className="img-empty-features">
                                     <div className="img-empty-feature">
-                                        <Sparkles size={14} style={{ color: '#7c6cfc' }} />
+                                        <Sparkles size={14} style={{ color: '#c8c8c8' }} />
                                         Smart prompt enhancement
                                     </div>
                                     <div className="img-empty-feature">
-                                        <LayoutGrid size={14} style={{ color: '#38bdf8' }} />
+                                        <LayoutGrid size={14} style={{ color: '#a0a0a0' }} />
                                         Multiple aspect ratios
                                     </div>
                                     <div className="img-empty-feature">
-                                        <ImageIcon size={14} style={{ color: '#f472b6' }} />
+                                        <ImageIcon size={14} style={{ color: '#a0a0a0' }} />
                                         Multiple art styles
                                     </div>
                                 </div>
@@ -659,11 +588,9 @@ const ImageGen = () => {
 
                     </div>
                 </div>
-            </div>
 
-            {/* ── Lightbox ── */}
             {lightbox && <Lightbox image={lightbox} onClose={() => setLightbox(null)} />}
-        </div>
+        </AppShell>
     );
 };
 

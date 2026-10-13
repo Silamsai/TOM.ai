@@ -1,28 +1,18 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { createTask, getTasks, completeTask, deleteTask } from '../services/api';
 import { isValidTaskName } from '../utils/validators';
 import TaskCard from '../components/TaskCard';
 import LoadingSpinner from '../components/LoadingSpinner';
-import { ConnectModal } from '../components/ChatSidebar';
-import { IconBolt } from '../components/icons/UiIcons';
+import AppShell from '../components/layout/AppShell';
 import {
   ClipboardList,
-  Hourglass,
-  CheckCircle,
   X,
   Plus,
   AlertCircle,
-  Terminal,
-  CheckSquare,
-  Share2,
-  Sun,
-  Moon,
-  User as UserIcon,
-  LogOut,
   PlusCircle
 } from 'lucide-react';
-import { getToken, getUser, getGuestProfile, getTheme, setTheme as saveTheme, clearAll } from '../utils/storage';
+import { getToken } from '../utils/storage';
 import '../styles/pages.css';
 import '../styles/components.css';
 
@@ -38,7 +28,7 @@ const sendTaskNotification = (task) => {
   const due = task.dueDate
     ? ` · Due: ${new Date(task.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
     : '';
-  new Notification('tom.ai — Task Added ✅', {
+  new Notification('tom.ai — Task Added', {
     body: `${task.taskName}${due}`,
     icon: '/images/logo.png',
     tag: `task-${Date.now()}`,
@@ -73,27 +63,6 @@ const SORT_OPTIONS = [
   { label: 'Due Date', value: 'dueDate' },
   { label: 'Priority', value: 'priority' },
 ];
-
-const getStatIcon = (value) => {
-  switch (value) {
-    case 'all': return <ClipboardList size={14} />;
-    case 'pending': return <Hourglass size={14} />;
-    case 'completed': return <CheckCircle size={14} />;
-    default: return <ClipboardList size={14} />;
-  }
-};
-
-/* ── Stats mini-card ── */
-const StatCard = ({ label, value, status, active, onClick }) => (
-  <button
-    className={`todo-stat-card ${active ? 'active' : ''}`}
-    onClick={onClick}
-  >
-    <span className="todo-stat-icon">{getStatIcon(status)}</span>
-    <span className="todo-stat-value">{value}</span>
-    <span className="todo-stat-label">{label}</span>
-  </button>
-);
 
 /* ── Collapsible form ── */
 const TaskForm = ({ onCreated, showToast }) => {
@@ -252,82 +221,39 @@ const TaskForm = ({ onCreated, showToast }) => {
 
 /* ── Main TodoList page ── */
 const TodoList = () => {
-  const navigate = useNavigate();
   const token = getToken();
-  const user = getUser();
-  const guest = getGuestProfile();
-  const displayName = user?.name?.split(' ')[0] || guest?.name?.split(' ')[0] || null;
-
-  /* ── Profile dropdown ── */
-  const [showProfileDropdown, setShowProfileDropdown] = useState(false);
-  const profileDropdownRef = useRef(null);
-
-  useEffect(() => {
-    const handleProfileClickOutside = (event) => {
-      if (profileDropdownRef.current && !profileDropdownRef.current.contains(event.target)) {
-        setShowProfileDropdown(false);
-      }
-    };
-    document.addEventListener('mousedown', handleProfileClickOutside);
-    return () => document.removeEventListener('mousedown', handleProfileClickOutside);
-  }, []);
-
-  const handleLogout = () => {
-    clearAll();
-    navigate('/login');
-  };
-
-  const [connectOpen, setConnectOpen] = useState(false);
-  const [theme, setTheme] = useState(getTheme);
-
-  useEffect(() => {
-    if (theme === 'light') document.body.classList.add('light-mode');
-    else document.body.classList.remove('light-mode');
-    saveTheme(theme);
-  }, [theme]);
-
-  const initials = ((user?.name || guest?.name || 'G')
-    .split(' ').map(w => w[0]).join('').toUpperCase().substring(0, 2));
-
   const [tasks, setTasks] = useState([]);
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('createdAt');
-  const [listLoading, setListLoading] = useState(true);
-  const [counts, setCounts] = useState({ all: 0, pending: 0, completed: 0 });
+  const [listLoading, setListLoading] = useState(!!token);
   const { toasts, show: showToast } = useToast();
 
   const fetchTasks = useCallback(async () => {
+    if (!token) {
+      setListLoading(false);
+      setTasks([]);
+      return;
+    }
     setListLoading(true);
     try {
-      // Fetch all statuses to build counts
-      const [allRes, pendRes, doneRes] = await Promise.all([
-        getTasks({ sortBy }),
-        getTasks({ status: 'pending', sortBy }),
-        getTasks({ status: 'completed', sortBy }),
-      ]);
-      const all = allRes.data.data.tasks || [];
-      setCounts({
-        all: allRes.data.data.total || all.length,
-        pending: pendRes.data.data.total || (pendRes.data.data.tasks || []).length,
-        completed: doneRes.data.data.total || (doneRes.data.data.tasks || []).length,
-      });
-      if (statusFilter === 'all') setTasks(all);
-      else if (statusFilter === 'pending') setTasks(pendRes.data.data.tasks || []);
-      else setTasks(doneRes.data.data.tasks || []);
+      const params = { sortBy };
+      if (statusFilter !== 'all') params.status = statusFilter;
+      const res = await getTasks(params);
+      setTasks(res.data.data.tasks || []);
     } catch {
       showToast('Failed to load tasks.', 'error');
     } finally {
       setListLoading(false);
     }
-  }, [statusFilter, sortBy]); // eslint-disable-line
+  }, [statusFilter, sortBy, token]); // eslint-disable-line
 
   useEffect(() => { fetchTasks(); }, [fetchTasks]);
-  useEffect(() => { requestNotificationPermission(); }, []);
+  useEffect(() => { if (token) requestNotificationPermission(); }, [token]);
 
   const handleComplete = async (id) => {
     try {
       await completeTask(id);
-      showToast('🎉 Task marked as done!', 'success');
+      showToast('Task marked as done.', 'success');
       fetchTasks();
     } catch {
       showToast('Failed to complete task.', 'error');
@@ -345,190 +271,98 @@ const TodoList = () => {
   };
 
   return (
-    <div className="chat-page-v2">
+    <AppShell activeTab="/todos" showConnect={!!token}>
+      <div className="toast-container">
+        {toasts.map(t => (
+          <div key={t.id} className={`toast toast-${t.type}`}>{t.msg}</div>
+        ))}
+      </div>
 
-      {/* ── Main area ── */}
-      <div className="chat-main-v2">
-        {/* ════ TOP NAVIGATION BAR ════ */}
-        <header className="chat-nav-v2">
-          {/* Left: logo only */}
-          <div className="chat-nav-left">
-            <div className="chat-nav-logo" style={{ marginLeft: '12px' }}>
-              <img src="/images/logo.png" alt="tom.ai" width="26" height="26" style={{ borderRadius: '7px', objectFit: 'contain' }} />
-              <span>tom.ai</span>
+      <div className="todo-page-container" style={{ overflowY: 'auto', flex: 1, width: '100%' }}>
+        <div className="todo-page">
+          <div className="todo-page-header">
+            <div>
+              <h1 className="todo-page-title">My Tasks</h1>
+              <p className="todo-page-sub">Stay on top of what matters</p>
             </div>
           </div>
 
-          {/* Center: Chat / Tasks / Settings tabs */}
-          <nav className="chat-nav-center">
-            <Link to="/chat" className="chat-nav-tab" id="nav-chat-tab">
-              <Terminal size={13} />
-              <span>Chat</span>
-            </Link>
-            <Link to="/todos" className="chat-nav-tab chat-nav-tab--active" id="nav-tasks-tab">
-              <CheckSquare size={13} />
-              <span>Tasks</span>
-            </Link>
-            <Link to="/settings" className="chat-nav-tab" id="nav-settings-tab">
-              <IconBolt size={13} />
-              <span>Settings</span>
-            </Link>
-          </nav>
+          {!token ? (
+            <div className="tasks-empty fade-in" style={{ maxWidth: 480, margin: '48px auto', textAlign: 'center' }}>
+              <ClipboardList size={40} style={{ color: 'var(--text-muted)', margin: '0 auto 12px' }} />
+              <h2 style={{ color: 'var(--text-primary)', fontSize: 20, marginBottom: 8 }}>Sign in to use tasks</h2>
+              <p style={{ color: 'var(--text-muted)', fontSize: 14, marginBottom: 20, lineHeight: 1.5 }}>
+                Guests can chat freely. Creating and syncing tasks requires an account.
+              </p>
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                <Link to="/login" className="wc-btn wc-btn--email" style={{ width: 'auto', minWidth: 140 }}>Sign in</Link>
+                <Link to="/signup" className="wc-btn wc-btn--signin" style={{ width: 'auto', minWidth: 140 }}>Create account</Link>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div style={{ maxWidth: 860, margin: '0 auto 28px' }}>
+                <TaskForm onCreated={fetchTasks} showToast={showToast} />
+              </div>
 
-          {/* Right: Connect + theme + avatar */}
-          <div className="chat-nav-right">
-            <button
-              id="chat-connect-btn"
-              className="chat-topbar-connect-btn"
-              title="Connect integrations"
-              onClick={() => setConnectOpen(true)}
-            >
-              <Share2 size={13} />
-              <span>Connect</span>
-            </button>
+              <div style={{ maxWidth: 860, margin: '0 auto' }}>
+                <div className="todo-controls">
+                  <div className="filter-row">
+                    {FILTERS.map(f => (
+                      <button
+                        key={f.value}
+                        id={`filter-${f.value}`}
+                        className={`filter-btn ${statusFilter === f.value ? 'active' : ''}`}
+                        onClick={() => setStatusFilter(f.value)}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                  <select
+                    id="task-sort-select"
+                    className="form-input form-select"
+                    style={{ width: 'auto', padding: '6px 12px', fontSize: '13px' }}
+                    value={sortBy}
+                    onChange={e => setSortBy(e.target.value)}
+                  >
+                    {SORT_OPTIONS.map(o => (
+                      <option key={o.value} value={o.value}>Sort: {o.label}</option>
+                    ))}
+                  </select>
+                </div>
 
-            <button
-              className="chat-nav-icon-btn"
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
-            >
-              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-            </button>
-
-            {/* User avatar with profile dropdown */}
-            <div className="chat-profile-wrapper" ref={profileDropdownRef}>
-              <div className="chat-user-avatar" title={user?.name || guest?.name || 'Guest'} onClick={() => setShowProfileDropdown(v => !v)} style={{ cursor: 'pointer' }}>
-                {user?.picture ? (
-                  <img src={user.picture} alt={user.name} width="32" height="32" style={{ borderRadius: '50%', objectFit: 'cover' }} />
+                {listLoading ? (
+                  <LoadingSpinner size="medium" text="Loading tasks..." />
+                ) : tasks.length === 0 ? (
+                  <div className="tasks-empty fade-in">
+                    <div className="empty-icon" style={{ color: 'var(--text-muted)', display: 'flex', justifyContent: 'center' }}>
+                      <ClipboardList size={40} />
+                    </div>
+                    <p style={{ color: 'var(--text-muted)', fontSize: '15px', marginTop: 8 }}>
+                      {statusFilter === 'all'
+                        ? 'No tasks yet. Hit "New Task" to get started.'
+                        : `No ${statusFilter} tasks.`}
+                    </p>
+                  </div>
                 ) : (
-                  <span>{initials}</span>
+                  <div className="tasks-grid">
+                    {tasks.map(task => (
+                      <TaskCard
+                        key={task._id}
+                        task={task}
+                        onComplete={handleComplete}
+                        onDelete={handleDelete}
+                      />
+                    ))}
+                  </div>
                 )}
               </div>
-
-              {displayName && (
-                <span className="chat-nav-username" onClick={() => setShowProfileDropdown(v => !v)} style={{ cursor: 'pointer' }}>
-                  {token ? `Good morning, ${displayName}!` : displayName}
-                </span>
-              )}
-
-              {showProfileDropdown && (
-                <div className="chat-profile-dropdown">
-                  <div className="chat-profile-dropdown-header">
-                    <div className="chat-profile-dropdown-name">{user?.name || guest?.name || 'Guest'}</div>
-                    <div className="chat-profile-dropdown-email">{user?.email || ''}</div>
-                  </div>
-                  <div className="chat-profile-dropdown-divider" />
-                  <button className="chat-profile-dropdown-item" onClick={() => { setShowProfileDropdown(false); navigate('/settings'); }}>
-                    <UserIcon size={14} />
-                    Account Settings
-                  </button>
-                  <button className="chat-profile-dropdown-item chat-profile-dropdown-logout" onClick={handleLogout}>
-                    <LogOut size={14} />
-                    Logout
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </header>
-
-        {/* Toast layer */}
-        <div className="toast-container">
-          {toasts.map(t => (
-            <div key={t.id} className={`toast toast-${t.type}`}>{t.msg}</div>
-          ))}
-        </div>
-
-        <div className="todo-page-container" style={{ overflowY: 'auto', flex: 1, width: '100%' }}>
-          <div className="todo-page">
-            {/* ─── Page header ─── */}
-            <div className="todo-page-header">
-              <div>
-                <h1 className="todo-page-title">My Tasks</h1>
-                <p className="todo-page-sub">Stay on top of what matters</p>
-              </div>
-
-              {/* Stats strip */}
-              <div className="todo-stats-row">
-                {FILTERS.map(f => (
-                  <StatCard
-                    key={f.value}
-                    status={f.value}
-                    label={f.label}
-                    value={counts[f.value] ?? 0}
-                    active={statusFilter === f.value}
-                    onClick={() => setStatusFilter(f.value)}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {/* ─── Collapsible "New Task" form ─── */}
-            <div style={{ maxWidth: 860, margin: '0 auto 28px' }}>
-              <TaskForm onCreated={fetchTasks} showToast={showToast} />
-            </div>
-
-            {/* ─── Task list ─── */}
-            <div style={{ maxWidth: 860, margin: '0 auto' }}>
-              {/* Controls row */}
-              <div className="todo-controls">
-                <div className="filter-row">
-                  {FILTERS.map(f => (
-                    <button
-                      key={f.value}
-                      id={`filter-${f.value}`}
-                      className={`filter-btn ${statusFilter === f.value ? 'active' : ''}`}
-                      onClick={() => setStatusFilter(f.value)}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-                <select
-                  id="task-sort-select"
-                  className="form-input form-select"
-                  style={{ width: 'auto', padding: '6px 12px', fontSize: '13px' }}
-                  value={sortBy}
-                  onChange={e => setSortBy(e.target.value)}
-                >
-                  {SORT_OPTIONS.map(o => (
-                    <option key={o.value} value={o.value}>Sort: {o.label}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* List */}
-              {listLoading ? (
-                <LoadingSpinner size="medium" text="Loading tasks..." />
-              ) : tasks.length === 0 ? (
-                <div className="tasks-empty fade-in">
-                  <div className="empty-icon" style={{ color: 'var(--text-muted)', display: 'flex', justifyContent: 'center' }}>
-                    <ClipboardList size={40} />
-                  </div>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '15px', marginTop: 8 }}>
-                    {statusFilter === 'all'
-                      ? 'No tasks yet. Hit "New Task" to get started!'
-                      : `No ${statusFilter} tasks.`}
-                  </p>
-                </div>
-              ) : (
-                <div className="tasks-grid">
-                  {tasks.map(task => (
-                    <TaskCard
-                      key={task._id}
-                      task={task}
-                      onComplete={handleComplete}
-                      onDelete={handleDelete}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
+            </>
+          )}
         </div>
       </div>
-      {connectOpen && <ConnectModal onClose={() => setConnectOpen(false)} />}
-    </div>
+    </AppShell>
   );
 };
 

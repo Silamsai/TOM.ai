@@ -3,19 +3,24 @@ const jwt = require('jsonwebtoken');
 const router = express.Router();
 
 const getAdminUsername = () => (process.env.ADMIN_USERNAME || 'admin@tomai.com').toLowerCase().trim();
-const getAdminSecret = () => (process.env.JWT_SECRET || 'secret') + '-admin';
+const getAdminSecret = () => {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error('JWT_SECRET is not configured');
+  return `${secret}-admin`;
+};
 const User = require('../models/User');
 const TempOTP = require('../models/TempOTP');
 const { sendOTPEmail, sendPasswordResetEmail, sendConfirmationEmail } = require('../services/emailService');
 const { generateOTP, calculateOTPExpiry } = require('../utils/helpers');
 const { validateEmail, validatePassword, validateOTP } = require('../utils/validators');
 const { ERRORS } = require('../config/constants');
+const { rateLimit } = require('../middleware/rateLimit');
 
-const IS_DEV = process.env.NODE_ENV !== 'production';
+const IS_DEV = process.env.ALLOW_DEV_OTP === 'true';
 const getAdminPassword = () => (process.env.ADMIN_PASSWORD || '').trim();
 
 /**
- * Attempt to send email, but in development fall back gracefully.
+ * Attempt to send email, but in local-dev (ALLOW_DEV_OTP=true) fall back gracefully.
  * Returns { sent: boolean, devOTP?: string }
  */
 const trySendOTP = async (sendFn, email, otp) => {
@@ -25,13 +30,16 @@ const trySendOTP = async (sendFn, email, otp) => {
   } catch (err) {
     console.error('[Auth Service] Detailed Send Email Error:', err);
     if (IS_DEV) {
-      // ⚡ DEV MODE: log OTP to console so you can test without email config
-      console.warn(`\n⚡ [DEV MODE] Email failed — OTP for ${email}: ${otp}\n`);
+      console.warn(`[DEV] Email failed — OTP for ${email} logged locally`);
       return { sent: false, devOTP: otp };
     }
     throw new Error(`Failed to send OTP email: ${err.message}`);
   }
 };
+
+router.use('/signup-send-otp', rateLimit({ windowMs: 15 * 60_000, max: 8, keyPrefix: 'auth-otp' }));
+router.use('/login', rateLimit({ windowMs: 15 * 60_000, max: 20, keyPrefix: 'auth-login' }));
+router.use('/forgot-password', rateLimit({ windowMs: 15 * 60_000, max: 8, keyPrefix: 'auth-forgot' }));
 
 // ============================================================
 // POST /api/auth/signup-send-otp

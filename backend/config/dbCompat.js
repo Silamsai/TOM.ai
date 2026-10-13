@@ -434,11 +434,49 @@ class ModelCompat {
     constructor(name, schema) {
         this.name = name;
         this.schema = schema;
+        this._indexesEnsured = false;
         modelsRegistry[name] = this;
     }
 
+    async ensureIndexes() {
+        if (this._indexesEnsured) return;
+        this._indexesEnsured = true;
+        try {
+            const col = await getCollection(this.name);
+            const specs = [...(this.schema._indexes || [])];
+
+            // Field-level unique / index: true
+            for (const [field, def] of Object.entries(this.schema.fields || {})) {
+                if (!def || typeof def !== 'object') continue;
+                if (def.unique) {
+                    specs.push({ fields: { [field]: 1 }, options: { unique: true } });
+                } else if (def.index) {
+                    specs.push({ fields: { [field]: 1 }, options: {} });
+                }
+            }
+
+            for (const spec of specs) {
+                try {
+                    await col.createIndex(spec.fields, spec.options || {});
+                } catch (err) {
+                    // Ignore conflicts / already exists
+                    if (!String(err.message || '').includes('already exists')) {
+                        console.warn(`[dbCompat] Index warn (${this.name}):`, err.message);
+                    }
+                }
+            }
+        } catch (err) {
+            console.warn(`[dbCompat] ensureIndexes failed for ${this.name}:`, err.message);
+        }
+    }
+
     async getCollection() {
-        return getCollection(this.name);
+        const col = await getCollection(this.name);
+        // Fire-and-forget index bootstrap (once)
+        if (!this._indexesEnsured) {
+            this.ensureIndexes().catch(() => { });
+        }
+        return col;
     }
 
     constructorFn(data) {
@@ -549,8 +587,12 @@ class Schema {
         this.options = options;
         this.methods = {};
         this._hooks = { pre: {}, post: {} };
+        this._indexes = [];
     }
-    index() { }
+    index(fields, options = {}) {
+        this._indexes.push({ fields, options });
+        return this;
+    }
     pre(event, fn) {
         this._hooks.pre[event] = this._hooks.pre[event] || [];
         this._hooks.pre[event].push(fn);

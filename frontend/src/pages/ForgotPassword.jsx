@@ -4,6 +4,7 @@ import { forgotPassword, verifyResetOTP, resetPassword } from '../services/api';
 import { isValidEmail, isValidOTP, isValidPassword, getPasswordStrength } from '../utils/validators';
 import { AlertCircle, CheckCircle, Mail, KeyRound, Lock, ArrowLeft } from 'lucide-react';
 import LoadingSpinner from '../components/LoadingSpinner';
+import AuthSplitLayout from '../components/AuthSplitLayout';
 import '../styles/pages.css';
 
 const ForgotPassword = () => {
@@ -77,11 +78,14 @@ const ForgotPassword = () => {
   ];
 
   return (
-    <div className="auth-page">
+    <AuthSplitLayout
+      panelTitle="Reset access"
+      panelSubtitle="Securely recover your account and get back to your workspace."
+    >
       <div className="auth-card">
         <div className="auth-logo">
           <span className="logo-icon" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><Lock size={28} /></span>
-          <h1>TOM.AI</h1>
+          <h1>tom.ai</h1>
           <p>Reset your password</p>
         </div>
 
@@ -230,7 +234,7 @@ const ForgotPassword = () => {
           </Link>
         </div>
       </div>
-    </div>
+    </AuthSplitLayout>
   );
 };
 

@@ -180,16 +180,15 @@
 }
 
 .message-row.user .message-avatar {
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 0 10px rgba(99, 102, 241, 0.4);
+  background: var(--grey-600);
+  border: 1px solid var(--border-strong);
+  box-shadow: none;
 }
 
 .message-row.bot .message-avatar {
-  background: rgba(30, 30, 46, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(8px);
+  background: var(--grey-850);
+  border: 1px solid var(--border);
+  box-shadow: none;
 }
 
 .msg-avatar-initials {
@@ -207,24 +206,7 @@
 }
 
 .msg-avatar-bot {
-  animation: hologram-pulse 2s infinite ease-in-out;
-}
-
-@keyframes hologram-pulse {
-  0% {
-    filter: drop-shadow(0 0 2px rgba(99, 102, 241, 0.4));
-    opacity: 0.95;
-  }
-
-  50% {
-    filter: drop-shadow(0 0 6px rgba(99, 102, 241, 0.8));
-    opacity: 1;
-  }
-
-  100% {
-    filter: drop-shadow(0 0 2px rgba(99, 102, 241, 0.4));
-    opacity: 0.95;
-  }
+  opacity: 1;
 }
 
 .message-bubble {
@@ -236,28 +218,26 @@
   transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
 }
 
-/* USER bubble — right, premium gradient */
+/* USER bubble — right, neutral */
 .message-row.user .message-bubble {
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-  color: #fff;
-  border: none;
+  background: var(--bubble-user);
+  color: var(--text-primary);
+  border: 1px solid var(--bubble-user-border);
   border-bottom-right-radius: 4px;
-  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.3), 0 1px 4px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-sm);
 }
 
 .message-row.user:hover .message-bubble {
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
-  filter: brightness(1.05);
+  box-shadow: var(--shadow-md);
 }
 
-/* BOT bubble — left, glass dark */
+/* BOT bubble — left, elevated surface */
 .message-row.bot .message-bubble {
-  background: rgba(30, 30, 46, 0.9);
+  background: var(--bg-elevated);
   color: var(--text-secondary);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--border);
   border-bottom-left-radius: 4px;
-  backdrop-filter: blur(8px);
 }
 
 .message-meta {

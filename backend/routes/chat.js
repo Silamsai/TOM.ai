@@ -4,6 +4,7 @@ const ChatHistory = require('../models/ChatHistory');
 const User = require('../models/User');
 const { sendMessage } = require('../services/geminiService');
 const authMiddleware = require('../middleware/auth');
+const { rateLimit } = require('../middleware/rateLimit');
 const { ERRORS, MAX_CHAT_HISTORY } = require('../config/constants');
 
 // All chat routes require authentication
@@ -12,7 +13,7 @@ router.use(authMiddleware);
 // ============================================================
 // POST /api/chat/message
 // ============================================================
-router.post('/message', async (req, res, next) => {
+router.post('/message', rateLimit({ windowMs: 60_000, max: 30, keyPrefix: 'chat' }), async (req, res, next) => {
   try {
     const { message, attachments, conversationId, model, mode } = req.body;
 

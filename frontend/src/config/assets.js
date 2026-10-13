@@ -30,6 +30,7 @@ export const ASSETS = {
   },
   images: {
     hero2d: '/images/welcome_hero.png',
+    authPanel: '/images/auth-panel.jpg',
   },
 };
 

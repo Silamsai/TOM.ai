@@ -1,7 +1,6 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { getToken } from './utils/storage';
 import { FEATURES } from './config/assets';
 import Welcome from './pages/Welcome';
 import Login from './pages/Login';
@@ -15,20 +14,9 @@ import GoogleCallback from './pages/GoogleCallback';
 import AdminPanel from './pages/AdminPanel';
 import Settings from './pages/Settings';
 import ImageGen from './pages/ImageGen';
-import Mascot from './components/Mascot';
 import './index.css';
 
-const ProtectedRoute = ({ children }) => {
-  const token = getToken();
-  return token ? children : <Navigate to="/login" replace />;
-};
-
-const AuthLayout = ({ children }) => (
-  <>
-    {children}
-    <Mascot />
-  </>
-);
+const AuthLayout = ({ children }) => <>{children}</>;
 
 const pageMotion = {
   initial: { opacity: 0, y: 10 },
@@ -44,7 +32,7 @@ const AnimatedRoutes = () => {
     <Routes location={location}>
       <Route path="/" element={<Welcome />} />
       <Route path="/chat" element={<Chat />} />
-      <Route path="/todos" element={<ProtectedRoute><TodoList /></ProtectedRoute>} />
+      <Route path="/todos" element={<TodoList />} />
       <Route path="/settings" element={<Settings />} />
       <Route path="/login" element={<AuthLayout><Login /></AuthLayout>} />
       <Route path="/signup" element={<AuthLayout><Signup /></AuthLayout>} />

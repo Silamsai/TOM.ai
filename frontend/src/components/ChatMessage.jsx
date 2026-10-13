@@ -175,7 +175,7 @@ const renderMarkdown = (text, onImageClick) => {
                 const text = rem.slice(1, closeBracket);
                 const url = rem.slice(openParen + 1, closeParen);
                 parts.push(
-                  <a key={k++} href={url} target="_blank" rel="noopener noreferrer" style={{ color: '#38bdf8', textDecoration: 'underline' }}>
+                  <a key={k++} href={url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--grey-100)', textDecoration: 'underline' }}>
                     {text}
                   </a>
                 );
@@ -407,7 +407,7 @@ const ChatMessage = ({ message, type, timestamp, userPicture, userName, onReply,
               <button
                 onClick={(e) => handleDownloadImage(e, lightboxUrl)}
                 style={{
-                  background: 'linear-gradient(135deg, #7c6cfc, #38bdf8)',
+                  background: 'linear-gradient(135deg, #2e2e2e, #1c1c1c)',
                   color: '#fff',
                   border: 'none',
                   padding: '10px 24px',

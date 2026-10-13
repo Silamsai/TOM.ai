@@ -26,13 +26,24 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// ---- Response interceptor: handle 401 ------------------------------
+// ---- Response interceptor: normalize errors + handle 401 -----------
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status;
+    const serverMessage = error.response?.data?.message;
+    if (status === 401) {
       clearAll();
       window.location.href = '/login';
+    }
+    if (status === 429) {
+      error.userMessage = serverMessage || 'Too many requests. Please wait a moment.';
+    } else if (serverMessage) {
+      error.userMessage = serverMessage;
+    } else if (!error.response) {
+      error.userMessage = 'Network error. Check your connection and try again.';
+    } else {
+      error.userMessage = 'Something went wrong. Please try again.';
     }
     return Promise.reject(error);
   }

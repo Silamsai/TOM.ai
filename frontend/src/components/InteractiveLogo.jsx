@@ -15,7 +15,7 @@ const InteractiveLogo = ({ width = 32, height = 32, style = {}, ...props }) => {
                 objectFit: 'contain',
                 transition: 'transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), filter 0.4s ease',
                 transform: hovered ? 'scale(1.1) rotate(3deg)' : 'scale(1) rotate(0deg)',
-                filter: hovered ? 'drop-shadow(0 4px 12px rgba(99, 102, 241, 0.45))' : 'none',
+                filter: hovered ? 'drop-shadow(0 4px 16px rgba(255, 255, 255, 0.12))' : 'none',
                 cursor: 'pointer',
                 display: 'inline-block',
                 ...style

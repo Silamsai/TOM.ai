@@ -1,19 +1,16 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { sendChatMessage, getChatHistory, uploadRagDocument, getRagDocuments, deleteRagDocument } from '../services/api';
 import ChatMessage from '../components/ChatMessage';
-import ChatSidebar, { ConnectModal } from '../components/ChatSidebar';
+import AppShell from '../components/layout/AppShell';
 import AnimatedLogo from '../components/three/AnimatedLogo';
-import { IconBolt } from '../components/icons/UiIcons';
-import { getToken, getUser, getGuestProfile, getTheme, setTheme as saveTheme, clearAll } from '../utils/storage';
+import { getToken, getUser, getGuestProfile } from '../utils/storage';
 import { generateGuestResponse } from '../utils/guestAI';
 import {
   getOrCreateCurrentSession, getSession,
   addMessage, updateSessionTitle, setCurrentId, createSession
 } from '../utils/chatSessions';
 import {
-  Plus,
-  X,
   Send,
   Paperclip,
   BookOpen,
@@ -21,22 +18,13 @@ import {
   Brain,
   FileText,
   Terminal,
-  User as UserIcon,
-  Smile,
   PenTool,
-  CheckSquare,
-  Lightbulb,
   Check,
   AlertTriangle,
   Mic,
   MicOff,
-  Menu,
-  Moon,
-  Sun,
-  LogOut,
   ChevronDown,
   Upload,
-  Share2,
   ImagePlus,
   Zap,
   Bot,
@@ -47,42 +35,6 @@ import {
 } from 'lucide-react';
 import '../styles/pages.css';
 import '../styles/sidebar.css';
-
-/* ── Feature cards for empty state ── */
-const FEATURE_CARDS = [
-  {
-    icon: <Sparkles size={22} style={{ color: '#c084fc' }} />,
-    title: 'Smart Answers',
-    desc: 'Ask anything — science, tech, coding and more.',
-  },
-  {
-    icon: <CheckSquare size={22} style={{ color: '#38bdf8' }} />,
-    title: 'Task Manager',
-    desc: 'Create tasks, set deadlines, stay organized.',
-  },
-  {
-    icon: <PenTool size={22} style={{ color: '#fbbf24' }} />,
-    title: 'AI Writing',
-    desc: 'Draft emails, essays, summaries instantly.',
-  },
-];
-
-const SUGGESTIONS = [
-  { icon: 'brainstorm', text: 'Help me brainstorm' },
-  { icon: 'write', text: 'Write something for me' },
-  { icon: 'plan', text: 'Plan my tasks' },
-  { icon: 'joke', text: 'Tell me a joke' },
-];
-
-const getSuggestionIcon = (iconName) => {
-  switch (iconName) {
-    case 'brainstorm': return <Lightbulb size={14} style={{ color: '#fbbf24' }} />;
-    case 'write': return <PenTool size={14} style={{ color: '#f43f5e' }} />;
-    case 'plan': return <CheckSquare size={14} style={{ color: '#10b981' }} />;
-    case 'joke': return <Smile size={14} style={{ color: '#fbbf24' }} />;
-    default: return <Lightbulb size={14} />;
-  }
-};
 
 /* Fallback model if backend returns nothing */
 const DEFAULT_MODELS = [
@@ -108,7 +60,7 @@ const getModelIcon = (iconName, size = 13) => {
     case 'zap':
       return <Zap size={size} style={{ ...style, color: '#fbbf24' }} />;
     case 'sparkles':
-      return <Sparkles size={size} style={{ ...style, color: '#38bdf8' }} />;
+      return <Sparkles size={size} style={{ ...style, color: 'var(--grey-200)' }} />;
     case 'brain':
       return <Brain size={size} style={{ ...style, color: '#a78bfa' }} />;
     case 'bot':
@@ -409,12 +361,6 @@ const Chat = () => {
   const token = getToken();
   const user = getUser();
   const guest = getGuestProfile();
-  const displayName = user?.name?.split(' ')[0] || guest?.name?.split(' ')[0] || null;
-
-  /* ── Profile dropdown ── */
-  const [showProfileDropdown, setShowProfileDropdown] = useState(false);
-  const profileDropdownRef = useRef(null);
-
   // Chat mode: 'standard' | 'personal'
   const [chatMode, setChatMode] = useState(() => localStorage.getItem('tom_chat_mode') || 'standard');
 
@@ -426,8 +372,6 @@ const Chat = () => {
   const [attachments, setAttachments] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [theme, setTheme] = useState(getTheme);
-  const [connectOpen, setConnectOpen] = useState(false);
   const [kbOpen, setKbOpen] = useState(false);
 
   // Speech recording state
@@ -555,22 +499,6 @@ const Chat = () => {
     }
   }, [availableModels, selectedModel]);
 
-  /* ── Profile dropdown click-outside ── */
-  useEffect(() => {
-    const handleProfileClickOutside = (event) => {
-      if (profileDropdownRef.current && !profileDropdownRef.current.contains(event.target)) {
-        setShowProfileDropdown(false);
-      }
-    };
-    document.addEventListener('mousedown', handleProfileClickOutside);
-    return () => document.removeEventListener('mousedown', handleProfileClickOutside);
-  }, []);
-
-  const handleLogout = () => {
-    clearAll();
-    navigate('/login');
-  };
-
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -578,19 +506,13 @@ const Chat = () => {
   const onDocumentUploaded = (fileName) => {
     const statusMsg = {
       type: 'bot',
-      message: `📄 Document **${fileName}** has been successfully uploaded and indexed in your Knowledge Base. You can now ask questions about it in **Personal** mode!`,
+      message: `Document **${fileName}** has been uploaded and indexed. You can ask questions about it in Personal mode.`,
       timestamp: new Date().toISOString(),
       id: `b-upload-${Date.now()}-${Math.random()}`
     };
     setMessages(prev => [...prev, statusMsg]);
     addMessage(sessionId, statusMsg);
   };
-
-  useEffect(() => {
-    if (theme === 'light') document.body.classList.add('light-mode');
-    else document.body.classList.remove('light-mode');
-    saveTheme(theme);
-  }, [theme]);
 
   const handleFileUpload = (e) => {
     const file = e.target.files[0];
@@ -722,10 +644,6 @@ const Chat = () => {
 
   const showEmpty = messages.length === 0 && !loading;
 
-  /* User avatar initials */
-  const initials = ((user?.name || guest?.name || 'G')
-    .split(' ').map(w => w[0]).join('').toUpperCase().substring(0, 2));
-
   /* ── Shared input bar ── */
   const renderInputBar = () => {
     const currentModelObj = availableModels.find(m => m.id === selectedModel) || availableModels[0] || DEFAULT_MODELS[0];
@@ -734,7 +652,8 @@ const Chat = () => {
       <div className="chat-input-area-v2">
         {error && (
           <div className="alert alert-error" role="alert" style={{ margin: '0 0 10px', borderRadius: '12px', textAlign: 'left' }}>
-            ⚠️ {error}
+            <AlertTriangle size={14} style={{ marginRight: 6, verticalAlign: 'middle' }} />
+            {error}
           </div>
         )}
         {replyingTo && (
@@ -793,34 +712,21 @@ const Chat = () => {
                   onClick={() => setKbOpen(true)}
                   type="button"
                   title="Manage Knowledge Base"
-                  style={{ color: '#c084fc', borderColor: 'rgba(168,85,247,0.4)', background: 'rgba(168,85,247,0.08)' }}
                 >
                   <BookOpen size={11} />
                   <span>Knowledge Base</span>
                 </button>
               )}
 
-              {/* Generate Image pill */}
+              {/* Generate Image — route to image workspace */}
               {chatMode !== 'personal' && (
                 <button
                   className="chat-pill-btn"
-                  onClick={() => {
-                    setInput(prev => {
-                      const prefix = "Generate an image of ";
-                      if (prev.startsWith(prefix)) return prev;
-                      return prefix + prev;
-                    });
-                    setTimeout(() => {
-                      if (textareaRef.current) {
-                        textareaRef.current.focus();
-                      }
-                    }, 50);
-                  }}
+                  onClick={() => navigate('/image-gen')}
                   type="button"
-                  title="Generate Image with AI"
-                  style={{ color: '#ec4899', borderColor: 'rgba(236,72,153,0.4)', background: 'rgba(236,72,153,0.08)', gap: '4px' }}
+                  title="Open Image Generator"
                 >
-                  <ImagePlus size={11} style={{ color: '#ec4899' }} />
+                  <ImagePlus size={11} />
                   <span>Generate Image</span>
                 </button>
               )}
@@ -943,211 +849,85 @@ const Chat = () => {
     );
   };
 
+  const modeToggle = (
+    <div className="rag-mode-toggle" style={{ marginLeft: '10px' }}>
+      <button
+        className={`rag-mode-btn standard ${chatMode === 'standard' ? 'active' : ''}`}
+        onClick={() => chatMode !== 'standard' && switchMode('standard')}
+        type="button"
+        title="Standard AI Chat"
+      >
+        <Terminal size={11} />
+        Chat
+      </button>
+      <button
+        className={`rag-mode-btn personal ${chatMode === 'personal' ? 'active' : ''}`}
+        onClick={() => chatMode !== 'personal' && switchMode('personal')}
+        type="button"
+        title="Personal RAG — ask questions from your documents"
+      >
+        <BookOpen size={11} />
+        Personal
+      </button>
+    </div>
+  );
+
+  const rightExtra = chatMode === 'personal' ? (
+    <>
+      <span className="rag-active-indicator">
+        <span className="rag-active-dot" />
+        Personal
+      </span>
+      <button
+        className="kb-nav-btn"
+        onClick={() => setKbOpen(true)}
+        title="Open Knowledge Base Manager"
+        type="button"
+      >
+        <BookOpen size={12} />
+        Knowledge Base
+      </button>
+    </>
+  ) : null;
+
   return (
-    <div className="chat-page-v2">
-
-      {/* ── Collapsible Sidebar ── */}
-      <ChatSidebar
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        onSessionChange={handleSessionChange}
-        onNewChat={handleNewChat}
-        isAuthenticated={!!token}
-        userName={displayName}
-      />
-
-      {/* ── Main area ── */}
-      <div className="chat-main-v2">
-
-        {/* ════ TOP NAVIGATION BAR ════ */}
-        <header className="chat-nav-v2">
-
-          {/* Left: hamburger + logo */}
-          <div className="chat-nav-left">
-            <button
-              className="chat-nav-hamburger"
-              onClick={() => setSidebarOpen(v => !v)}
-              aria-label="Toggle sidebar"
-              title="Chat history"
-            >
-              <Menu size={18} />
-            </button>
-            <div className="chat-nav-logo">
-              <img src="/images/logo.png" alt="tom.ai" width="26" height="26" style={{ borderRadius: '7px', objectFit: 'contain' }} />
-              <span>tom.ai</span>
-            </div>
-
-            {/* ── Mode Toggle ── */}
-            <div className="rag-mode-toggle" style={{ marginLeft: '10px' }}>
-              <button
-                className={`rag-mode-btn standard ${chatMode === 'standard' ? 'active' : ''}`}
-                onClick={() => chatMode !== 'standard' && switchMode('standard')}
-                type="button"
-                title="Standard AI Chat"
-              >
-                <Terminal size={11} />
-                Chat
-              </button>
-              <button
-                className={`rag-mode-btn personal ${chatMode === 'personal' ? 'active' : ''}`}
-                onClick={() => chatMode !== 'personal' && switchMode('personal')}
-                type="button"
-                title="Personal RAG — ask questions from your documents"
-              >
-                <BookOpen size={11} />
-                Personal
-              </button>
-            </div>
-          </div>
-
-          {/* Center: Chat / Tasks / Settings tabs */}
-          <nav className="chat-nav-center">
-            <Link to="/chat" className="chat-nav-tab chat-nav-tab--active" id="nav-chat-tab">
-              <Terminal size={13} />
-              <span>Chat</span>
-            </Link>
-            <Link to="/todos" className="chat-nav-tab" id="nav-tasks-tab">
-              <CheckSquare size={13} />
-              <span>Tasks</span>
-            </Link>
-            <Link to="/settings" className="chat-nav-tab" id="nav-settings-tab">
-              <IconBolt size={13} />
-              <span>Settings</span>
-            </Link>
-          </nav>
-
-          {/* Right: Connect + KB (if personal) + theme + avatar */}
-          <div className="chat-nav-right">
-
-            {chatMode === 'personal' && (
-              <>
-                <span className="rag-active-indicator">
-                  <span className="rag-active-dot" />
-                  Personal RAG
-                </span>
-                <button
-                  className="kb-nav-btn"
-                  onClick={() => setKbOpen(true)}
-                  title="Open Knowledge Base Manager"
-                  type="button"
-                >
-                  <BookOpen size={12} />
-                  Knowledge Base
-                </button>
-              </>
-            )}
-
-            {chatMode === 'standard' && (
-              <button
-                id="chat-connect-btn"
-                className="chat-topbar-connect-btn"
-                title="Connect integrations"
-                onClick={() => setConnectOpen(true)}
-              >
-                <Share2 size={13} />
-                <span>Connect</span>
-              </button>
-            )}
-
-            <button
-              className="chat-nav-icon-btn"
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
-            >
-              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-            </button>
-
-            {/* User avatar with profile dropdown */}
-            <div className="chat-profile-wrapper" ref={profileDropdownRef}>
-              <div className="chat-user-avatar" title={user?.name || guest?.name || 'Guest'} onClick={() => setShowProfileDropdown(v => !v)} style={{ cursor: 'pointer' }}>
-                {user?.picture ? (
-                  <img src={user.picture} alt={user.name} width="32" height="32" style={{ borderRadius: '50%', objectFit: 'cover' }} />
-                ) : (
-                  <span>{initials}</span>
-                )}
-              </div>
-
-              {displayName && (
-                <span className="chat-nav-username" onClick={() => setShowProfileDropdown(v => !v)} style={{ cursor: 'pointer' }}>
-                  {token ? `Good morning, ${displayName}!` : displayName}
-                </span>
-              )}
-
-              {showProfileDropdown && (
-                <div className="chat-profile-dropdown">
-                  <div className="chat-profile-dropdown-header">
-                    <div className="chat-profile-dropdown-name">{user?.name || guest?.name || 'Guest'}</div>
-                    <div className="chat-profile-dropdown-email">{user?.email || ''}</div>
-                  </div>
-                  <div className="chat-profile-dropdown-divider" />
-                  <button className="chat-profile-dropdown-item" onClick={() => { setShowProfileDropdown(false); navigate('/settings'); }}>
-                    <UserIcon size={14} />
-                    Account Settings
-                  </button>
-                  <button className="chat-profile-dropdown-item chat-profile-dropdown-logout" onClick={handleLogout}>
-                    <LogOut size={14} />
-                    Logout
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </header>
-
+    <AppShell
+      showSidebar
+      sidebarOpen={sidebarOpen}
+      onSidebarOpenChange={setSidebarOpen}
+      onSessionChange={handleSessionChange}
+      onNewChat={handleNewChat}
+      leftExtra={modeToggle}
+      rightExtra={rightExtra}
+      showConnect={chatMode === 'standard'}
+      activeTab="/chat"
+    >
         {/* ════ EMPTY STATE ════ */}
         {showEmpty ? (
           <div className="chat-empty-v2">
             <div className="chat-empty-content">
 
               {chatMode === 'personal' ? (
-                /* ── Personal RAG empty state ── */
                 <div className="rag-personal-empty">
                   <AnimatedLogo size="lg" className="chat-welcome-logo" />
-                  <div className="rag-personal-badge">
-                    <BookOpen size={10} />
-                    Personal RAG Mode
-                  </div>
                   <h2>Ask from your documents</h2>
                   <p>
-                    Upload PDFs, policy papers, research notes, and more — then ask questions and get answers grounded 100% in your files.
+                    Upload files to your knowledge base, then ask questions grounded in your content.
                   </p>
                   <button className="rag-open-kb-btn" onClick={() => setKbOpen(true)} type="button">
                     <Upload size={14} />
                     Open Knowledge Base
                   </button>
-
-                  {/* Input */}
                   <div className="chat-center-input" style={{ marginTop: '24px' }}>
                     {renderInputBar()}
                   </div>
                 </div>
               ) : (
-                /* ── Standard empty state ── */
                 <>
-                  <AnimatedLogo size="lg" className="chat-welcome-logo" />
-                  <h1 className="chat-empty-title">What's on your mind today?</h1>
-                  <p className="chat-empty-sub">Your personal AI assistant — ask me anything</p>
-
+                  <h1 className="chat-empty-title">What can I help with?</h1>
+                  <p className="chat-empty-sub">Ask a question or start a conversation</p>
                   <div className="chat-center-input">
                     {renderInputBar()}
-                  </div>
-
-                  <div className="chat-suggestions-v2">
-                    {SUGGESTIONS.map(s => (
-                      <button key={s.text} className="chat-suggestion-chip-v2" onClick={() => sendMessage(s.text)}>
-                        <span>{getSuggestionIcon(s.icon)}</span> {s.text}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="chat-feature-cards">
-                    {FEATURE_CARDS.map(f => (
-                      <div key={f.title} className="chat-feature-card">
-                        <div className="cfc-icon">{f.icon}</div>
-                        <div className="cfc-title">{f.title}</div>
-                        <div className="cfc-desc">{f.desc}</div>
-                      </div>
-                    ))}
                   </div>
                 </>
               )}
@@ -1192,12 +972,8 @@ const Chat = () => {
           </div>
         )}
 
-      </div>
-
-      {/* ── Modals ── */}
-      {connectOpen && <ConnectModal onClose={() => setConnectOpen(false)} />}
       {kbOpen && <KnowledgeBasePanel onClose={() => setKbOpen(false)} onUploadSuccess={onDocumentUploaded} />}
-    </div>
+    </AppShell>
   );
 };
 

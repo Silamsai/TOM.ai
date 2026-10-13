@@ -22,18 +22,17 @@ const app = new Hono();
 // ============================================================
 // CORS Configuration
 // ============================================================
+const getAllowedOrigins = (env) => {
+  const frontendUrl = (env && env.FRONTEND_URL) || process.env.FRONTEND_URL;
+  const origins = ['http://localhost:3000', 'https://localhost:3000'];
+  if (frontendUrl) origins.push(frontendUrl);
+  return origins;
+};
+
 app.use('*', cors({
   origin: (origin, c) => {
-    const frontendUrl = c.env.FRONTEND_URL || process.env.FRONTEND_URL;
-    const origins = [
-      'http://localhost:3000',
-      'https://localhost:3000'
-    ];
-    if (frontendUrl) origins.push(frontendUrl);
-
-    if (origin && (origins.includes(origin) || origin.endsWith('.vercel.app'))) {
-      return origin;
-    }
+    const origins = getAllowedOrigins(c.env);
+    if (origin && origins.includes(origin)) return origin;
     return origins[0];
   },
   allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -116,12 +115,24 @@ mountRouter(app, '/api/rag', ragRoutes);
 mountRouter(app, '/api/image', imageRoutes);
 
 // Health Check
-app.get('/api/health', (c) => {
+app.get('/api/health', async (c) => {
+  let db = 'disconnected';
+  try {
+    const mongoose = require('./config/dbCompat');
+    const database = await mongoose.getDB(c.env || process.env);
+    if (database) {
+      await database.command({ ping: 1 }, { maxTimeMS: 2000 });
+      db = 'connected';
+    }
+  } catch {
+    db = 'error';
+  }
   return c.json({
     success: true,
-    message: '🤖 TOM.AI backend is running.',
+    message: 'TOM.AI backend is running.',
+    db,
     timestamp: new Date().toISOString()
-  });
+  }, db === 'connected' ? 200 : 503);
 });
 
 // 404 Handler
@@ -177,17 +188,10 @@ app.onError((err, c) => {
 
   // Explicitly apply CORS headers on error response
   const originHeader = c.req.header('Origin');
-  const frontendUrl = c.env.FRONTEND_URL || process.env.FRONTEND_URL;
-  const origins = [
-    'http://localhost:3000',
-    'https://localhost:3000',
-  ];
-  if (frontendUrl) origins.push(frontendUrl);
-  let allowedOrigin = '*';
-  if (originHeader) {
-    if (origins.includes(originHeader) || originHeader.endsWith('.vercel.app')) {
-      allowedOrigin = originHeader;
-    }
+  const origins = getAllowedOrigins(c.env);
+  let allowedOrigin = origins[0];
+  if (originHeader && origins.includes(originHeader)) {
+    allowedOrigin = originHeader;
   }
   c.header('Access-Control-Allow-Origin', allowedOrigin);
   c.header('Access-Control-Allow-Credentials', 'true');

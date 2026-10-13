@@ -8,6 +8,7 @@ import { AlertCircle, CheckCircle, Mail, Eye, EyeOff, Sparkles, ArrowLeft } from
 import LoadingSpinner from '../components/LoadingSpinner';
 import InteractiveLogo from '../components/InteractiveLogo';
 import AuthLegalNotice from '../components/AuthLegalNotice';
+import AuthSplitLayout from '../components/AuthSplitLayout';
 import { useNavigate } from 'react-router-dom';
 import '../styles/pages.css';
 
@@ -82,7 +83,10 @@ const Signup = () => {
   const pwStrengthPercent = pwStrength.label === 'Weak' ? 25 : pwStrength.label === 'Fair' ? 50 : pwStrength.label === 'Good' ? 75 : pwStrength.label === 'Strong' ? 100 : 0;
 
   return (
-    <div className="auth-page">
+    <AuthSplitLayout
+      panelTitle="Create account"
+      panelSubtitle="Join tom.ai and keep your chats, tasks, and documents in one place."
+    >
       <div className="auth-card">
         <div className="auth-logo">
           <span className="logo-icon"><InteractiveLogo width={32} height={32} /></span>
@@ -115,9 +119,35 @@ const Signup = () => {
           </div>
         )}
 
-        {/* ── Google Sign-Up (only on step 1) ── */}
-        {step === 1 && (
+        {step === 1 ? (
           <>
+            <form className="auth-form" onSubmit={handleSendOTP}>
+              <div className="form-group">
+                <label htmlFor="signup-email" className="form-label">Email</label>
+                <input
+                  id="signup-email"
+                  type="email"
+                  className="form-input"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => { setEmail(e.target.value); setError(''); }}
+                  required
+                />
+              </div>
+              <button id="signup-send-otp-btn" type="submit" className="btn btn-primary btn-full btn-lg" disabled={loading} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                {loading ? <LoadingSpinner size="small" /> : (
+                  <>
+                    <Mail size={16} />
+                    <span>Send Verification Code</span>
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="auth-divider">
+              <span>or continue with</span>
+            </div>
+
             <button
               id="signup-google-btn"
               type="button"
@@ -140,36 +170,7 @@ const Signup = () => {
                 </>
               )}
             </button>
-
-            <div className="auth-divider">
-              <span>or sign up with email</span>
-            </div>
           </>
-        )}
-
-        {step === 1 ? (
-          <form className="auth-form" onSubmit={handleSendOTP}>
-            <div className="form-group">
-              <label htmlFor="signup-email" className="form-label">Email</label>
-              <input
-                id="signup-email"
-                type="email"
-                className="form-input"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => { setEmail(e.target.value); setError(''); }}
-                required
-              />
-            </div>
-            <button id="signup-send-otp-btn" type="submit" className="btn btn-primary btn-full btn-lg" disabled={loading} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-              {loading ? <LoadingSpinner size="small" /> : (
-                <>
-                  <Mail size={16} />
-                  <span>Send Verification Code</span>
-                </>
-              )}
-            </button>
-          </form>
         ) : (
           <form className="auth-form" onSubmit={handleVerify}>
             <div className="form-group">
@@ -276,7 +277,7 @@ const Signup = () => {
 
         <AuthLegalNotice />
       </div>
-    </div>
+    </AuthSplitLayout>
   );
 };
 

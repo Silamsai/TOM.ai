@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Space+Grotesk:wght@400;500;600;700&display=swap');
 
 /* ============================================================
    TOM.AI — Design System v2: Black & Grey
@@ -26,6 +26,9 @@
   --primary-glow: rgba(255, 255, 255, 0.12);
   --secondary: var(--grey-300);
   --accent: var(--grey-100);
+  --accent-focus: rgba(255, 255, 255, 0.35);
+  --bubble-user: var(--grey-700);
+  --bubble-user-border: rgba(255, 255, 255, 0.1);
   --success: #4ade80;
   --success-dim: rgba(74, 222, 128, 0.15);
   --danger: #f87171;
@@ -76,8 +79,8 @@
   --shadow-btn: 0 2px 12px rgba(0, 0, 0, 0.6);
 
   /* Typography */
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-heading: 'Space Grotesk', 'Inter', sans-serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-heading: 'Space Grotesk', 'DM Sans', sans-serif;
 
   /* Transitions */
   --transition: all 0.18s ease;
@@ -128,8 +131,8 @@ img[src*="logo.png"]:hover,
 img[src*="logo.svg"]:hover,
 .animated-logo:hover,
 .logo-animate:hover {
-  transform: scale(1.1) rotate(3deg);
-  filter: drop-shadow(0 4px 12px rgba(99, 102, 241, 0.45));
+  transform: scale(1.04);
+  filter: drop-shadow(0 4px 16px rgba(255, 255, 255, 0.12));
 }
 
 a {
@@ -681,5 +684,5 @@ body.light-mode {
 .sidebar-upgrade-btn:hover svg,
 .mcp-close:hover svg {
   transform: scale(1.15) rotate(4deg);
-  filter: drop-shadow(0 3px 8px rgba(99, 102, 241, 0.45));
+  filter: drop-shadow(0 2px 6px rgba(255, 255, 255, 0.15));
 }

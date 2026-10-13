@@ -6,9 +6,13 @@ const jwt = require('jsonwebtoken');
 
 const getAdminUsername = () => (process.env.ADMIN_USERNAME || 'admin@tomai.com').toLowerCase().trim();
 const getAdminPassword = () => (process.env.ADMIN_PASSWORD || '').trim();
-const getAdminSecret = () => (process.env.JWT_SECRET || 'secret') + '-admin';
-
-console.log('🔑 [TOM.AI Admin] Admin user configured dynamics loaded');
+const getAdminSecret = () => {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('JWT_SECRET is not configured');
+  }
+  return `${secret}-admin`;
+};
 
 // All known providers catalogue — never changes
 const ALL_PROVIDERS = [
@@ -179,12 +183,13 @@ router.post('/login', (req, res) => {
     });
   }
 
-  console.log('[Admin Login Debug] Cleaned Sent:', { uClean, pClean });
-  console.log('[Admin Login Debug] Cleaned Expected:', { expectedU, expectedP });
-
   if (uClean === expectedU && pClean === expectedP) {
-    const token = jwt.sign({ role: 'admin', username: uClean }, getAdminSecret(), { expiresIn: '7d' });
-    return res.json({ success: true, token });
+    try {
+      const token = jwt.sign({ role: 'admin', username: uClean }, getAdminSecret(), { expiresIn: '7d' });
+      return res.json({ success: true, token });
+    } catch (err) {
+      return res.status(503).json({ success: false, message: 'Server auth is misconfigured.' });
+    }
   }
   res.status(401).json({ success: false, message: 'Invalid admin credentials' });
 });

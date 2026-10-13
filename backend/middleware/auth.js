@@ -16,6 +16,9 @@ const authMiddleware = (req, res, next) => {
   const token = authHeader.split(' ')[1];
 
   try {
+    if (!process.env.JWT_SECRET) {
+      return res.status(503).json({ success: false, message: 'Server auth is misconfigured.' });
+    }
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     // Admin tokens are signed with a different secret and won't reach here,
     // but guard against tokens with role:'admin' that somehow pass
