@@ -20,8 +20,19 @@ import {
   PenLine,
   Leaf,
   Gem,
+  Users,
+  Search,
+  MessageSquare,
+  ArrowUpRight,
+  ArrowLeft,
+  Activity,
+  UserPlus,
+  RefreshCw,
+  ChevronRight,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import '../styles/admin.css';
+import CatLogo from '../components/CatLogo';
 
 const API_BASE_URL = (process.env.REACT_APP_API_URL || '/api').replace(/\/+$/, '');
 const API = `${API_BASE_URL}/admin`;
@@ -64,6 +75,78 @@ const renderIcon = (icon, size = 14) => {
   }
 };
 
+/* ── Time / user helpers ─────────────────────────────────────────── */
+const MIN = 60 * 1000;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
+
+const timeAgo = (d) => {
+  if (!d) return 'Never';
+  const diff = Date.now() - new Date(d).getTime();
+  if (diff < MIN) return 'Just now';
+  if (diff < HOUR) return `${Math.floor(diff / MIN)}m ago`;
+  if (diff < DAY) return `${Math.floor(diff / HOUR)}h ago`;
+  if (diff < 30 * DAY) return `${Math.floor(diff / DAY)}d ago`;
+  return new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+};
+
+const fmtDateTime = (d) => (d
+  ? new Date(d).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+  : '—');
+
+const fmtDate = (d) => (d
+  ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+  : '—');
+
+/** Presence bucket from the user's last-seen timestamp. */
+const presence = (lastSeen) => {
+  if (!lastSeen) return { key: 'never', label: 'Never active' };
+  const diff = Date.now() - new Date(lastSeen).getTime();
+  if (diff <= 5 * MIN) return { key: 'online', label: 'Online' };
+  if (diff <= DAY) return { key: 'recent', label: `Active ${timeAgo(lastSeen)}` };
+  return { key: 'idle', label: `Seen ${timeAgo(lastSeen)}` };
+};
+
+const AVATAR_COLORS = ['#7c3aed', '#2563eb', '#0891b2', '#059669', '#d97706', '#db2777', '#4f46e5', '#0d9488'];
+const avatarColor = (seed = '') => {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+};
+const initials = (name, email) => {
+  const src = (name || email || '?').trim();
+  const parts = src.split(/[\s@._-]+/).filter(Boolean);
+  return ((parts[0]?.[0] || '?') + (parts[1]?.[0] || '')).toUpperCase();
+};
+
+const Avatar = ({ user, size }) => {
+  const [broken, setBroken] = useState(false);
+  const online = presence(user.lastSeen).key === 'online';
+  return (
+    <span className="adm-avatar-wrap">
+      <span className={`adm-avatar ${size === 'sm' ? 'sm' : ''}`} style={{ background: avatarColor(user.email) }}>
+        {user.picture && !broken
+          ? <img src={user.picture} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+          : initials(user.name, user.email)}
+      </span>
+      {online && <span className="adm-presence" title="Online now" />}
+    </span>
+  );
+};
+
+const PresencePill = ({ lastSeen }) => {
+  const p = presence(lastSeen);
+  return <span className={`adm-pill ${p.key}`}><span className="dot" />{p.label}</span>;
+};
+
+/** Shared loader for /admin/users (used by Dashboard + Users tab). */
+const fetchUsers = async () => {
+  const r = await fetch(`${API}/users`, { headers: authHdr() });
+  const d = await r.json();
+  if (!d.success) throw new Error(d.message || 'Failed to load users');
+  return { users: d.data || [], stats: d.stats || {} };
+};
+
 const Toast = ({ msg, type, onDone }) => {
   useEffect(() => { const id = setTimeout(onDone, 3000); return () => clearTimeout(id); }, [onDone]);
   return <div className={`adm-toast ${type}`}>{msg}</div>;
@@ -102,7 +185,7 @@ function LoginScreen({ onLogin }) {
     <div className="adm-login-wrap">
       <div className="adm-glow" />
       <div className="adm-login-card">
-        <div className="adm-login-logo"><img src="/images/logo.png" alt="tom.ai" /></div>
+        <div className="adm-login-logo"><span className="adm-login-mark"><CatLogo size={38} title="tom.ai" /></span></div>
         <div className="adm-login-title">Admin Panel</div>
         <div className="adm-login-sub">Sign in with your admin credentials</div>
         <form onSubmit={submit}>
@@ -112,6 +195,7 @@ function LoginScreen({ onLogin }) {
           <button className="adm-btn adm-btn-primary adm-btn-full" style={{ marginTop: 18 }} disabled={busy}>{busy ? 'Signing in…' : 'Sign In'}</button>
         </form>
         <div style={{ textAlign: 'center', marginTop: 16, fontSize: 12, color: 'var(--adm-dim)' }}>Use the admin credentials configured in your backend environment.</div>
+        <a className="adm-login-back" href="/chat"><ArrowLeft size={13} /> Back to TOM.AI chat</a>
       </div>
     </div>
   );
@@ -722,42 +806,256 @@ function ProfileTab({ toast }) {
   );
 }
 
-/* ══ Dashboard ═══════════════════════════════════════════════════════ */
-function DashboardTab() {
-  const [stats, setStats] = useState({ mcps: 0, ai: '', model: '', aiKeys: 0 });
-  useEffect(() => {
-    Promise.all([
-      fetch(`${API}/mcps`, { headers: authHdr() }).then(r => r.json()),
-      fetch(`${API}/ai`, { headers: authHdr() }).then(r => r.json()),
-    ]).then(([m, a]) => setStats({ mcps: m.data?.length || 0, ai: a.data?.provider || '', model: a.data?.model || '', aiKeys: Object.keys(a.data?.apiKeys || {}).length }));
-  }, []);
+/* ══ Users Tab ═══════════════════════════════════════════════════════ */
+const USER_FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'online', label: 'Online' },
+  { id: 'today', label: 'Active 24h' },
+  { id: '7d', label: 'Active 7d' },
+  { id: 'inactive', label: 'Inactive' },
+];
+
+function UsersTab({ toast }) {
+  const [users, setUsers] = useState([]);
+  const [stats, setStats] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [sort, setSort] = useState({ key: 'lastSeen', dir: -1 });
+
+  const load = async (notify = false) => {
+    setLoading(true); setError('');
+    try {
+      const { users: u, stats: s } = await fetchUsers();
+      setUsers(u); setStats(s);
+      if (notify) toast('User list refreshed', 'success');
+    } catch (e) {
+      setError(e.message);
+    }
+    setLoading(false);
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, []);
+
+  const now = Date.now();
+  const age = (d) => (d ? now - new Date(d).getTime() : Infinity);
+  const q = query.trim().toLowerCase();
+
+  const rows = users
+    .filter((u) => !q || (u.name || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q))
+    .filter((u) => {
+      const a = age(u.lastSeen);
+      switch (filter) {
+        case 'online': return a <= 5 * MIN;
+        case 'today': return a <= DAY;
+        case '7d': return a <= 7 * DAY;
+        case 'inactive': return a > 7 * DAY;
+        default: return true;
+      }
+    })
+    .sort((a, b) => {
+      const { key, dir } = sort;
+      if (key === 'name') return dir * (a.name || a.email).localeCompare(b.name || b.email);
+      const av = a[key] ? new Date(a[key]).getTime() : 0;
+      const bv = b[key] ? new Date(b[key]).getTime() : 0;
+      return dir * (av - bv);
+    });
+
+  const sortBy = (key) => setSort((s) => (s.key === key ? { key, dir: -s.dir } : { key, dir: key === 'name' ? 1 : -1 }));
+  const arrow = (key) => (sort.key === key ? (sort.dir === 1 ? ' ↑' : ' ↓') : '');
+
   return (
     <div>
-      <div className="adm-section-title">Dashboard</div>
-      <div className="adm-section-sub">Overview of your TOM.AI admin panel</div>
-      <div className="adm-stats">
-        <div className="adm-stat-card"><div className="adm-stat-num">{stats.mcps}</div><div className="adm-stat-label">MCP Integrations</div></div>
-        <div className="adm-stat-card"><div className="adm-stat-num">{stats.aiKeys}</div><div className="adm-stat-label">AI Keys Configured</div></div>
-        <div className="adm-stat-card"><div className="adm-stat-num" style={{ fontSize: 18, paddingTop: 4 }}>{stats.ai || '—'}</div><div className="adm-stat-label">Active AI Provider</div></div>
-        <div className="adm-stat-card"><div className="adm-stat-num" style={{ fontSize: 14, paddingTop: 8 }}>{stats.model || '—'}</div><div className="adm-stat-label">Active Model</div></div>
+      <div className="adm-section-head">
+        <div>
+          <div className="adm-section-title">Users</div>
+          <div className="adm-section-sub">Everyone who has signed up for TOM.AI and when they were last active.</div>
+        </div>
+        <button className="adm-btn adm-btn-secondary adm-btn-sm" onClick={() => load(true)} disabled={loading}>
+          <RefreshCw size={13} /> Refresh
+        </button>
       </div>
-      <div className="adm-card" style={{ lineHeight: 1.7, color: 'var(--adm-dim)', fontSize: 13.5 }}>
-        <div style={{ fontWeight: 600, color: 'var(--adm-text)', marginBottom: 8 }}>Quick Guide</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-          <Plug size={16} style={{ flexShrink: 0 }} />
-          <span><strong>MCPs</strong> — Add or remove integrations like Gmail, Drive, Slack. Each MCP needs its API key to work.</span>
+
+      <div className="adm-stats">
+        <StatCard label="Total users" value={stats.total} icon={<Users />} loading={loading} />
+        <StatCard label="Online now" value={stats.onlineNow} icon={<Activity />} hint="Active in last 5 min" loading={loading} />
+        <StatCard label="Active today" value={stats.activeToday} icon={<MessageSquare />} hint="Last 24 hours" loading={loading} />
+        <StatCard label="New this week" value={stats.new7d} icon={<UserPlus />} hint="Signed up in 7 days" loading={loading} />
+      </div>
+
+      <div className="adm-toolbar">
+        <div className="adm-search">
+          <Search />
+          <input className="adm-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or email…" />
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-          <Brain size={16} style={{ flexShrink: 0 }} />
-          <span><strong>AI</strong> — View the active AI provider and model. API keys are managed via server environment variables.</span>
+        <div className="adm-segment">
+          {USER_FILTERS.map((f) => (
+            <button key={f.id} className={filter === f.id ? 'active' : ''} onClick={() => setFilter(f.id)}>{f.label}</button>
+          ))}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-          <Database size={16} style={{ flexShrink: 0 }} />
-          <span><strong>RAG</strong> — Enable the knowledge base so TOM.AI can reference your documents.</span>
+      </div>
+
+      <div className="adm-table-wrap">
+        <table className="adm-table">
+          <thead>
+            <tr>
+              <th className="sortable" onClick={() => sortBy('name')}>User{arrow('name')}</th>
+              <th>Status</th>
+              <th className="sortable" onClick={() => sortBy('lastSeen')}>Last active{arrow('lastSeen')}</th>
+              <th className="sortable" onClick={() => sortBy('lastLogin')}>Last login{arrow('lastLogin')}</th>
+              <th className="sortable" onClick={() => sortBy('createdAt')}>Joined{arrow('createdAt')}</th>
+              <th>Sign-in</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading && users.length === 0 && [0, 1, 2, 3].map((i) => (
+              <tr key={i}>{[160, 90, 90, 90, 80, 60].map((w, j) => <td key={j}><div className="adm-skeleton" style={{ width: w }} /></td>)}</tr>
+            ))}
+            {!loading && rows.map((u) => (
+              <tr key={u.id}>
+                <td>
+                  <div className="adm-user-cell">
+                    <Avatar user={u} />
+                    <div style={{ minWidth: 0 }}>
+                      <div className="adm-user-name">{u.name || u.email.split('@')[0]}</div>
+                      <div className="adm-user-email">{u.email}</div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <PresencePill lastSeen={u.lastSeen} />
+                    {u.accountStatus === 'inactive' && <span className="adm-pill warn">Disabled</span>}
+                  </div>
+                </td>
+                <td>
+                  <div className="adm-time-main">{timeAgo(u.lastSeen)}</div>
+                  <div className="adm-time-sub">{fmtDateTime(u.lastSeen)}</div>
+                </td>
+                <td>
+                  <div className="adm-time-main">{timeAgo(u.lastLogin)}</div>
+                  <div className="adm-time-sub">{fmtDateTime(u.lastLogin)}</div>
+                </td>
+                <td className="num">{fmtDate(u.createdAt)}</td>
+                <td>
+                  {u.signupMethod === 'google'
+                    ? <span className="adm-pill google">Google</span>
+                    : <span className="adm-pill">{u.emailVerified ? 'Email · verified' : 'Email'}</span>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!loading && error && <div className="adm-empty">{error}</div>}
+        {!loading && !error && rows.length === 0 && (
+          <div className="adm-empty">
+            <Users /><div>{users.length === 0 ? 'No users have signed up yet.' : 'No users match this search or filter.'}</div>
+          </div>
+        )}
+      </div>
+      {!loading && rows.length > 0 && (
+        <div style={{ fontSize: 12, color: 'var(--adm-dim)', marginTop: 10 }}>
+          Showing {rows.length} of {users.length} users
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <UserIcon size={16} style={{ flexShrink: 0 }} />
-          <span><strong>Profile</strong> — Update admin name, email, and change your password.</span>
+      )}
+    </div>
+  );
+}
+
+/* ══ Dashboard ═══════════════════════════════════════════════════════ */
+function StatCard({ label, value, icon, hint, small, loading }) {
+  return (
+    <div className="adm-stat-card">
+      <div className="adm-stat-top">
+        <span className="adm-stat-label">{label}</span>
+        <span className="adm-stat-icon">{icon}</span>
+      </div>
+      {loading
+        ? <div className="adm-skeleton" style={{ width: 60, height: 22 }} />
+        : <div className={`adm-stat-num ${small ? 'sm' : ''}`}>{value ?? '—'}</div>}
+      {hint && <div className="adm-stat-hint">{hint}</div>}
+    </div>
+  );
+}
+
+function DashboardTab({ goTo }) {
+  const [cfg, setCfg] = useState({ mcps: 0, ai: '', model: '', aiKeys: 0 });
+  const [users, setUsers] = useState([]);
+  const [ustats, setUstats] = useState({});
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    Promise.allSettled([
+      fetch(`${API}/mcps`, { headers: authHdr() }).then((r) => r.json()),
+      fetch(`${API}/ai`, { headers: authHdr() }).then((r) => r.json()),
+      fetchUsers(),
+    ]).then(([m, a, u]) => {
+      const md = m.status === 'fulfilled' ? m.value : {};
+      const ad = a.status === 'fulfilled' ? a.value : {};
+      setCfg({
+        mcps: md.data?.length || 0,
+        ai: ad.data?.provider || '',
+        model: ad.data?.model || '',
+        aiKeys: Object.keys(ad.data?.apiKeys || {}).length,
+      });
+      if (u.status === 'fulfilled') { setUsers(u.value.users); setUstats(u.value.stats); }
+      setLoading(false);
+    });
+  }, []);
+
+  const recent = [...users]
+    .filter((u) => u.lastSeen)
+    .sort((a, b) => new Date(b.lastSeen) - new Date(a.lastSeen))
+    .slice(0, 6);
+
+  return (
+    <div>
+      <div className="adm-section-title">Overview</div>
+      <div className="adm-section-sub">How TOM.AI is doing right now.</div>
+
+      <div className="adm-stats">
+        <StatCard label="Total users" value={ustats.total} icon={<Users />} hint={`${ustats.new7d ?? 0} new this week`} loading={loading} />
+        <StatCard label="Active today" value={ustats.activeToday} icon={<Activity />} hint={`${ustats.onlineNow ?? 0} online now`} loading={loading} />
+        <StatCard label="MCP integrations" value={cfg.mcps} icon={<Plug />} hint={`${cfg.aiKeys} AI key${cfg.aiKeys === 1 ? '' : 's'} linked`} loading={loading} />
+        <StatCard label="Active model" value={cfg.model || '—'} icon={<Brain />} hint={cfg.ai ? `via ${cfg.ai}` : undefined} small loading={loading} />
+      </div>
+
+      <div className="adm-grid-2">
+        <div className="adm-card">
+          <div className="adm-card-head">
+            <div className="adm-card-title">Recently active users</div>
+            <button className="adm-link-btn" onClick={() => goTo('users')}>View all <ChevronRight size={13} /></button>
+          </div>
+          {loading ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {[0, 1, 2].map((i) => <div key={i} className="adm-skeleton" style={{ width: `${80 - i * 15}%` }} />)}
+            </div>
+          ) : recent.length === 0 ? (
+            <div className="adm-empty" style={{ padding: '24px 0' }}>No user activity yet.</div>
+          ) : (
+            <div className="adm-recent-list">
+              {recent.map((u) => (
+                <div className="adm-recent-row" key={u.id}>
+                  <Avatar user={u} size="sm" />
+                  <div style={{ minWidth: 0 }}>
+                    <div className="adm-user-name" style={{ fontSize: 13 }}>{u.name || u.email.split('@')[0]}</div>
+                    <div className="adm-user-email">{u.email}</div>
+                  </div>
+                  <div className="adm-recent-meta"><PresencePill lastSeen={u.lastSeen} /></div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="adm-card">
+          <div className="adm-card-head"><div className="adm-card-title">Quick guide</div></div>
+          <div className="adm-guide-row"><Users /><span><strong>Users</strong> — see who signed up, their email, and when they were last active.</span></div>
+          <div className="adm-guide-row"><Plug /><span><strong>MCPs</strong> — add or remove integrations like Gmail, Drive and Slack.</span></div>
+          <div className="adm-guide-row"><Brain /><span><strong>AI Models</strong> — link provider API keys and choose the model that powers chat.</span></div>
+          <div className="adm-guide-row"><Database /><span><strong>Knowledge Base</strong> — let TOM.AI reference your documents (RAG).</span></div>
+          <div className="adm-guide-row"><UserIcon /><span><strong>Profile</strong> — update admin details and password.</span></div>
         </div>
       </div>
     </div>
@@ -765,15 +1063,33 @@ function DashboardTab() {
 }
 
 /* ══ Main Admin Panel ════════════════════════════════════════════════ */
-const TABS = [
-  { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={14} /> },
-  { id: 'mcps', label: 'MCPs', icon: <Plug size={14} /> },
-  { id: 'ai', label: 'AI', icon: <Brain size={14} /> },
-  { id: 'rag', label: 'RAG', icon: <Database size={14} /> },
-  { id: 'profile', label: 'Profile', icon: <UserIcon size={14} /> },
+const NAV = [
+  {
+    group: 'General',
+    items: [
+      { id: 'dashboard', label: 'Overview', sub: 'Usage and system status at a glance', icon: <LayoutDashboard size={16} /> },
+      { id: 'users', label: 'Users', sub: 'Registered users and their activity', icon: <Users size={16} /> },
+    ],
+  },
+  {
+    group: 'Configuration',
+    items: [
+      { id: 'ai', label: 'AI Models', sub: 'Providers, API keys and the active model', icon: <Brain size={16} /> },
+      { id: 'mcps', label: 'MCPs', sub: 'Connected app integrations', icon: <Plug size={16} /> },
+      { id: 'rag', label: 'Knowledge Base', sub: 'Retrieval-augmented generation settings', icon: <Database size={16} /> },
+    ],
+  },
+  {
+    group: 'Account',
+    items: [
+      { id: 'profile', label: 'Profile', sub: 'Admin details and password', icon: <UserIcon size={16} /> },
+    ],
+  },
 ];
+const TABS = NAV.flatMap((g) => g.items);
 
 export default function AdminPanel() {
+  const navigate = useNavigate();
   const [authed, setAuthed] = useState(!!getToken());
   const [tab, setTab] = useState('dashboard');
   const [toast, setToast] = useState(null);
@@ -783,46 +1099,72 @@ export default function AdminPanel() {
 
   if (!authed) return <LoginScreen onLogin={() => setAuthed(true)} />;
 
-  const tabMap = { dashboard: <DashboardTab />, mcps: <MCPsTab toast={showToast} />, ai: <AITab toast={showToast} />, rag: <RAGTab toast={showToast} />, profile: <ProfileTab toast={showToast} /> };
-  const cur = TABS.find(t => t.id === tab) || TABS[0];
+  const tabMap = {
+    dashboard: <DashboardTab goTo={setTab} />,
+    users: <UsersTab toast={showToast} />,
+    mcps: <MCPsTab toast={showToast} />,
+    ai: <AITab toast={showToast} />,
+    rag: <RAGTab toast={showToast} />,
+    profile: <ProfileTab toast={showToast} />,
+  };
+  const cur = TABS.find((t) => t.id === tab) || TABS[0];
+
+  const navButton = (t) => (
+    <button key={t.id} className={`adm-nav-item ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
+      {t.icon} {t.label}
+    </button>
+  );
 
   return (
     <div className="adm-root">
       <aside className="adm-sidebar">
         <div className="adm-sidebar-logo">
-          <img src="/images/logo.png" alt="tom.ai" />
+          <span className="adm-sidebar-logo-mark"><CatLogo size={24} /></span>
           <span className="adm-sidebar-logo-text">TOM.AI</span>
           <span className="adm-sidebar-logo-badge">ADMIN</span>
         </div>
         <nav className="adm-nav">
-          {TABS.map(t => (
-            <button key={t.id} className={`adm-nav-item ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
-              {renderIcon(t.icon)} {t.label}
-            </button>
+          {NAV.map((g) => (
+            <React.Fragment key={g.group}>
+              <div className="adm-nav-group">{g.group}</div>
+              {g.items.map(navButton)}
+            </React.Fragment>
           ))}
         </nav>
         <div className="adm-sidebar-footer">
-          <button className="adm-logout-btn" onClick={logout} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <LogOut size={14} />
-            Logout
+          <div className="adm-admin-chip">
+            <span className="adm-avatar sm" style={{ background: 'var(--adm-accent)' }}>A</span>
+            <div>
+              <div className="adm-admin-chip-name">Administrator</div>
+              <div className="adm-admin-chip-role">Full access</div>
+            </div>
+          </div>
+          <button className="adm-logout-btn" onClick={logout}>
+            <LogOut size={14} /> Log out
           </button>
         </div>
       </aside>
 
       <div className="adm-main">
-        <div className="adm-topbar">
+        <header className="adm-topbar">
           <div>
-            <div className="adm-topbar-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              {renderIcon(cur.icon)} {cur.label}
-            </div>
-            <div className="adm-topbar-sub">TOM.AI Admin Panel</div>
+            <div className="adm-topbar-title">{cur.icon} {cur.label}</div>
+            <div className="adm-topbar-sub">{cur.sub}</div>
           </div>
           <div className="adm-topbar-right">
-            <div className="adm-status-dot" title="Backend connected" />
-            <span style={{ fontSize: 12, color: 'var(--adm-dim)' }}>Live</span>
+            <span className="adm-live-pill"><span className="adm-status-dot" /> Live</span>
+            <button className="adm-open-chat" onClick={() => navigate('/chat')} title="Go to the TOM.AI chatbot">
+              <MessageSquare /> <span>Open Chat</span> <ArrowUpRight />
+            </button>
           </div>
-        </div>
-        <div className="adm-content">{tabMap[tab]}</div>
+        </header>
+
+        <nav className="adm-mobile-nav">
+          {TABS.map(navButton)}
+          <button className="adm-nav-item" onClick={logout}><LogOut size={16} /> Log out</button>
+        </nav>
+
+        <main className="adm-content">{tabMap[tab]}</main>
       </div>
 
       {toast && <Toast key={toast.key} msg={toast.msg} type={toast.type} onDone={() => setToast(null)} />}

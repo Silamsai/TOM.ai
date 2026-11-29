@@ -6,6 +6,7 @@ import { getToken, clearGuestProfile } from '../utils/storage';
 import { redirectToGoogle } from '../utils/googleAuth';
 import AuthLegalNotice from '../components/AuthLegalNotice';
 import '../styles/welcome.css';
+import CatLogo from '../components/CatLogo';
 
 const Welcome = () => {
   const navigate = useNavigate();
@@ -41,13 +42,7 @@ const Welcome = () => {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
       >
-        <img
-          className="welcome-hero-mark"
-          src="/images/logo.png"
-          alt=""
-          width="48"
-          height="48"
-        />
+        <CatLogo className="welcome-hero-mark" size={56} />
         <h1 className="welcome-hero-brand">tom.ai</h1>
         <p className="welcome-hero-tagline">
           Chat, tasks, and personal knowledge — in one calm workspace.

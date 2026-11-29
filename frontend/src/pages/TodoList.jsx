@@ -30,7 +30,7 @@ const sendTaskNotification = (task) => {
     : '';
   new Notification('tom.ai — Task Added', {
     body: `${task.taskName}${due}`,
-    icon: '/images/logo.png',
+    icon: '/images/icon-192.png',
     tag: `task-${Date.now()}`,
   });
 };

@@ -7,7 +7,7 @@ const use3d = process.env.REACT_APP_USE_3D === 'true';
 
 export const ASSETS = {
   logos: {
-    primary: process.env.REACT_APP_LOGO_PRIMARY || '/images/logo.png',
+    primary: process.env.REACT_APP_LOGO_PRIMARY || '/images/tom-cat.svg',
     mark: '/assets/logos/logo-mark.svg',
     model3d: process.env.REACT_APP_LOGO_3D || '/assets/logos/logo-animated.glb',
     introVideo: '/assets/logos/logo-intro.webm',
@@ -30,7 +30,6 @@ export const ASSETS = {
   },
   images: {
     hero2d: '/images/welcome_hero.png',
-    authPanel: '/images/auth-panel.jpg',
   },
 };
 

@@ -13,6 +13,7 @@ import {
 import { IconBolt } from '../icons/UiIcons';
 import ChatSidebar, { ConnectModal } from '../ChatSidebar';
 import { getToken, getUser, getGuestProfile, getTheme, setTheme as saveTheme, clearAll } from '../../utils/storage';
+import CatLogo from '../CatLogo';
 
 const TABS = [
   { to: '/chat', id: 'nav-chat-tab', label: 'Chat', Icon: Terminal },
@@ -115,7 +116,7 @@ const AppShell = ({
               </button>
             )}
             <Link to="/chat" className={`chat-nav-logo${showSidebar ? ' chat-nav-mobile-only' : ''}`} style={{ textDecoration: 'none' }}>
-              <img src="/images/logo.png" alt="tom.ai" width="26" height="26" style={{ borderRadius: '7px', objectFit: 'contain' }} />
+              <CatLogo size={26} />
               <span>tom.ai</span>
             </Link>
             {leftExtra}

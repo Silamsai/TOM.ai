@@ -25,6 +25,10 @@ const userSchema = new mongoose.Schema(
     lastLogin: {
       type: Date,
     },
+    // Last authenticated request (throttled; written by middleware/auth.js)
+    lastActive: {
+      type: Date,
+    },
     emailVerified: {
       type: Boolean,
       default: false,

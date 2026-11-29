@@ -16,6 +16,8 @@ import AdminPanel from './pages/AdminPanel';
 import Settings from './pages/Settings';
 import ImageGen from './pages/ImageGen';
 import './index.css';
+import './styles/responsive.css';
+import CatLogo from './components/CatLogo';
 
 const AuthLayout = ({ children }) => <>{children}</>;
 
@@ -53,7 +55,7 @@ const AnimatedRoutes = () => {
             color: 'var(--text-dim)', fontFamily: 'var(--font-sans)',
             background: 'var(--black)',
           }}>
-            <img src="/images/logo.png" alt="tom.ai" width="72" height="72" style={{ borderRadius: '16px', objectFit: 'contain' }} />
+            <CatLogo size={72} title="tom.ai" style={{ color: 'var(--white)' }} />
             <h1 style={{ color: 'var(--white)' }}>404 — Page Not Found</h1>
             <a href="/chat" style={{ color: 'var(--grey-200)' }}>Go to Chat →</a>
           </div>

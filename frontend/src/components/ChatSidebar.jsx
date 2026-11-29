@@ -18,6 +18,7 @@ import { SiGmail, SiGooglecalendar, SiGoogletasks, SiGoogledrive, SiNotion, SiGi
 import { FaSlack } from 'react-icons/fa';
 import { FcGoogle } from 'react-icons/fc';
 import '../styles/sidebar.css';
+import CatLogo from './CatLogo';
 
 /* ── Google Services (one Google OAuth grants all of these) ── */
 const GOOGLE_APPS = [
@@ -189,7 +190,7 @@ export const ConnectModal = ({ onClose }) => {
       <div className="mcp-modal" onClick={e => e.stopPropagation()}>
         <div className="mcp-header">
           <div className="mcp-title">
-            <img src="/images/logo.png" alt="tom.ai" width="22" height="22" style={{ borderRadius: '6px', objectFit: 'contain' }} />
+            <CatLogo size={22} />
             <span>Connect</span>
           </div>
           <button className="mcp-close" onClick={onClose} aria-label="Close modal"><IconClose /></button>
@@ -519,7 +520,7 @@ const ChatSidebar = ({ isOpen, onClose, onOpen, onSessionChange, onNewChat, isAu
       {!isOpen && (
         <nav className="sidebar-rail" aria-label="Main navigation">
           <button type="button" className="rail-btn rail-logo" onClick={onOpen} title="Open sidebar" aria-label="Open sidebar">
-            <img src="/images/logo.png" alt="" className="rail-logo-img" />
+            <CatLogo size={24} className="rail-logo-img" />
             <PanelLeftOpen size={18} className="rail-logo-expand" />
           </button>
           <button type="button" className="rail-btn" onClick={handleNew} title="New chat" aria-label="New chat">
@@ -553,7 +554,7 @@ const ChatSidebar = ({ isOpen, onClose, onOpen, onSessionChange, onNewChat, isAu
       <aside className={`chat-sidebar ${isOpen ? 'open' : ''}`} aria-label="Chat navigation" aria-hidden={!isOpen}>
         <div className="sidebar-top-bar">
           <Link to="/chat" className="sidebar-brand" onClick={() => { if (isMobile()) onClose(); }}>
-            <img src="/images/logo.png" alt="tom.ai" width="22" height="22" style={{ borderRadius: '6px', objectFit: 'contain' }} />
+            <CatLogo size={22} />
             <span>tom.ai</span>
           </Link>
           <div className="sidebar-top-actions">
