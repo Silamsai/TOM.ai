@@ -16,6 +16,7 @@ import AdminPanel from './pages/AdminPanel';
 import Settings from './pages/Settings';
 import ImageGen from './pages/ImageGen';
 import './index.css';
+import './styles/responsive.css';
 
 const AuthLayout = ({ children }) => <>{children}</>;
 

@@ -1,0 +1,230 @@
+/* ==========================================================================
+   tom.ai — cross-device fixes (phones, tablets, touch screens)
+   Loaded last (from App.jsx) so it can refine the page/component styles.
+   ========================================================================== */
+
+/* ---- Real viewport height on mobile browsers ------------------------------
+   100vh includes the area behind the mobile address bar, which hides the chat
+   input. 100dvh is the visible height. */
+@supports (height: 100dvh) {
+  .chat-page-v2,
+  .chat-main-v2,
+  .settings-standalone-page {
+    height: 100dvh;
+  }
+
+  @media (min-width: 1024px) {
+    .sidebar-rail {
+      height: 100dvh;
+    }
+  }
+}
+
+/* ---- Tables inside AI replies: scroll sideways instead of breaking words -- */
+.message-markdown table {
+  width: max-content;
+  min-width: 100%;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+.message-markdown th,
+.message-markdown td {
+  min-width: 90px;
+  max-width: 320px;
+  white-space: normal;
+  vertical-align: top;
+}
+
+.message-markdown .md-table-wrap {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Long words / URLs in replies never push the page wider */
+.message-markdown p,
+.message-markdown li {
+  overflow-wrap: anywhere;
+}
+
+/* ---- Touch screens: no hover, so show actions that were hover-only ------- */
+@media (hover: none) {
+  .message-actions,
+  .message-row.bot .message-actions,
+  .message-row.user .message-actions {
+    opacity: 1;
+  }
+
+  .ss-actions {
+    opacity: 1;
+  }
+
+  .rail-logo .rail-logo-img {
+    display: block;
+  }
+
+  .rail-logo .rail-logo-expand {
+    display: none;
+  }
+}
+
+/* ---- Tablets (portrait) ---------------------------------------------------- */
+@media (max-width: 1023px) {
+  .chat-messages-v2 {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  .chat-bottom-input {
+    padding: 14px 16px 16px;
+  }
+}
+
+/* ---- Phones ---------------------------------------------------------------- */
+@media (max-width: 768px) {
+  /* iOS zooms into inputs with font-size < 16px — keep them at 16px */
+  input,
+  textarea,
+  select,
+  .chat-input-v2,
+  .chat-input-v2-mac-v2,
+  .img-prompt-textarea,
+  .sidebar-search-input,
+  .mcp-search-input {
+    font-size: 16px !important;
+  }
+
+  .chat-nav-v2 {
+    padding: 10px 12px;
+    height: 56px;
+    min-height: 56px;
+  }
+
+  .chat-nav-left {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .chat-nav-right {
+    gap: 8px;
+  }
+
+  .chat-nav-username {
+    display: none;
+  }
+
+  .chat-messages-v2 {
+    padding: 16px 14px 120px;
+    gap: 14px;
+  }
+
+  .message-markdown {
+    font-size: 15px;
+    line-height: 1.7;
+  }
+
+  .message-markdown h1 { font-size: 1.4em; }
+  .message-markdown h2 { font-size: 1.22em; }
+  .message-markdown h3 { font-size: 1.08em; }
+
+  .message-row.user .message-content-wrap {
+    max-width: 85%;
+  }
+
+  .chat-bottom-input {
+    padding: 10px 10px 12px;
+  }
+
+  .msg-action-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  /* Bigger tap targets in the drawer */
+  .chat-sidebar .sidebar-nav-item,
+  .sidebar-session {
+    min-height: 42px;
+  }
+
+  .sb-user-menu--sidebar {
+    left: 8px;
+    right: 8px;
+  }
+
+  .mcp-modal {
+    max-height: 88dvh;
+    overflow-y: auto;
+  }
+}
+
+/* ---- Small phones (≤ 420px): free up header space ------------------------ */
+@media (max-width: 420px) {
+  .chat-nav-v2--with-sidebar .chat-nav-logo {
+    display: none !important;
+  }
+
+  .chat-nav-right {
+    gap: 6px;
+  }
+
+  .chat-nav-icon-btn,
+  .chat-topbar-connect-btn {
+    flex-shrink: 0;
+  }
+
+  .chat-empty-title {
+    font-size: 24px;
+  }
+}
+
+/* ---- Landscape phones: short screens -------------------------------------- */
+@media (max-height: 500px) and (orientation: landscape) {
+  .chat-nav-v2 {
+    height: 48px;
+    min-height: 48px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .chat-empty-v2 {
+    align-items: flex-start;
+    padding-top: 12px;
+  }
+
+  .chat-empty-sub {
+    display: none;
+  }
+}
+
+/* ---- Model picker: open upward when the input sits at the bottom --------- */
+.chat-model-dropdown.chat-model-dropdown--up {
+  top: auto;
+  bottom: calc(100% + 8px);
+  transform-origin: bottom left;
+  animation: dropdownSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes dropdownSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* The list scrolls itself; the outer box must not add a second scrollbar */
+.chat-model-dropdown {
+  max-height: none;
+  overflow: hidden;
+}
+
+/* Keep the menu inside narrow screens */
+@media (max-width: 480px) {
+  .chat-model-dropdown {
+    width: min(310px, calc(100vw - 24px));
+    left: -8px;
+  }
+}

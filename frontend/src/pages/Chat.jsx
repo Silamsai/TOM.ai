@@ -475,6 +475,24 @@ const Chat = () => {
   });
   const [showModelDropdown, setShowModelDropdown] = useState(false);
   const modelDropdownRef = useRef(null);
+  // Where the model menu opens: below the button, or above it when there isn't room below
+  const [modelMenuPlacement, setModelMenuPlacement] = useState({ up: false, maxHeight: 340 });
+
+  const toggleModelDropdown = () => {
+    if (showModelDropdown) { setShowModelDropdown(false); return; }
+    const rect = modelDropdownRef.current?.getBoundingClientRect();
+    if (rect) {
+      const viewportH = window.visualViewport?.height || window.innerHeight;
+      const spaceBelow = viewportH - rect.bottom - 16;
+      const spaceAbove = rect.top - 16;
+      const needed = 300;
+      const up = spaceBelow < needed && spaceAbove > spaceBelow;
+      const room = up ? spaceAbove : spaceBelow;
+      // header (~45px) + gap; keep the list scrollable inside the visible area
+      setModelMenuPlacement({ up, maxHeight: Math.max(140, Math.min(340, room - 60)) });
+    }
+    setShowModelDropdown(true);
+  };
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -732,7 +750,7 @@ const Chat = () => {
                 <div className="chat-model-select-wrapper" ref={modelDropdownRef}>
                   <button
                     className="chat-pill-btn"
-                    onClick={() => setShowModelDropdown(!showModelDropdown)}
+                    onClick={toggleModelDropdown}
                     type="button"
                     title="Choose AI Model"
                   >
@@ -748,9 +766,9 @@ const Chat = () => {
                   </button>
 
                   {showModelDropdown && (
-                    <div className="chat-model-dropdown">
+                    <div className={`chat-model-dropdown${modelMenuPlacement.up ? ' chat-model-dropdown--up' : ''}`}>
                       <div className="chat-model-dropdown-header">Select AI Model</div>
-                      <div className="chat-model-dropdown-list">
+                      <div className="chat-model-dropdown-list" style={{ maxHeight: modelMenuPlacement.maxHeight }}>
                         {availableModels.map(m => (
                           <button
                             key={m.id}
