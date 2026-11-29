@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { ASSETS, FEATURES } from '../../config/assets';
+import CatLogo from '../CatLogo';
 import '../../styles/three.css';
 
 const Scene3D = lazy(() => import('./Scene3D'));
@@ -48,6 +49,12 @@ const AnimatedLogo = ({
         </Suspense>
       </div>
     );
+  }
+
+  // Default brand mark: the interactive cat (eyes follow the cursor).
+  // A custom image set via REACT_APP_LOGO_PRIMARY still renders as an <img>.
+  if (!process.env.REACT_APP_LOGO_PRIMARY && src === ASSETS.logos.primary) {
+    return <CatLogo size={px} className={`animated-logo--${size} ${className}`} title={alt} />;
   }
 
   if (imgError) {

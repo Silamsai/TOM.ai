@@ -1,6 +1,26 @@
 const jwt = require('jsonwebtoken');
 const { ERRORS } = require('../config/constants');
 
+// Record when each user was last seen, for the admin panel's Users view.
+// Writes at most once per user every 2 minutes so busy chats don't hammer the DB.
+const ACTIVITY_WRITE_INTERVAL_MS = 2 * 60 * 1000;
+const lastActivityWrite = new Map();
+
+const touchLastActive = (userId) => {
+  const now = Date.now();
+  const prev = lastActivityWrite.get(userId) || 0;
+  if (now - prev < ACTIVITY_WRITE_INTERVAL_MS) return;
+  lastActivityWrite.set(userId, now);
+  if (lastActivityWrite.size > 5000) lastActivityWrite.clear();
+
+  // Lazy require avoids a circular import at module load time.
+  const User = require('../models/User');
+  // Atomic single-field write: doesn't bump updatedAt or race with user.save().
+  User.getCollection()
+    .then((col) => col.setFieldById(userId, 'lastActive', new Date()))
+    .catch((err) => console.error('[auth] lastActive update failed:', err.message));
+};
+
 /**
  * Authentication middleware.
  * Extracts and verifies the Bearer JWT from the Authorization header.
@@ -30,6 +50,7 @@ const authMiddleware = (req, res, next) => {
     }
     req.userId = decoded.userId;
     req.userEmail = decoded.email;
+    touchLastActive(decoded.userId);
     next();
   } catch (error) {
     if (error.name === 'TokenExpiredError') {

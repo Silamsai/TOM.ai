@@ -472,6 +472,20 @@ class Collection {
         return res;
     }
 
+    /**
+     * Atomically set one top-level field on a document by id, without the
+     * read-modify-write of _update (so it can't clobber a concurrent save).
+     */
+    async setFieldById(id, field, value) {
+        await this.ensure();
+        if (!/^[A-Za-z0-9_]+$/.test(field)) throw new Error(`Invalid field name: ${field}`);
+        const json = JSON.stringify(value instanceof Date ? value.toISOString() : value);
+        await runQuery(
+            `UPDATE ${this.table} SET doc = jsonb_set(doc, '{${field}}', $2::jsonb, true) WHERE id = $1`,
+            [String(id), json]
+        );
+    }
+
     async findOneAndUpdate(query, update, options = {}) {
         const res = await this._update(query, update, { upsert: options.upsert, many: false });
         const returnAfter = options.returnDocument === 'after' || options.new;

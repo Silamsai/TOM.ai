@@ -362,6 +362,53 @@ router.delete('/ai/keys/:providerId', async (req, res) => {
   res.json({ success: true, data: { ...cfg.ai, apiKeys: maskedKeys, allProviders: mergedProviders } });
 });
 
+/* ── Users ────────────────────────── */
+// GET /api/admin/users — every registered user with activity info, plus summary stats.
+router.get('/users', async (_req, res) => {
+  try {
+    const User = require('../models/User');
+    const col = await User.getCollection();
+    const docs = await col.find({}, { sort: { createdAt: -1 } });
+
+    const users = docs.map((u) => {
+      const lastLogin = u.lastLogin || null;
+      const lastActive = u.lastActive || null;
+      // "Last seen" = most recent of activity / login
+      const seenCandidates = [lastActive, lastLogin].filter(Boolean).map((d) => new Date(d).getTime());
+      return {
+        id: u._id,
+        name: u.name || '',
+        email: u.email,
+        picture: u.picture || null,
+        signupMethod: u.signupMethod || 'email',
+        emailVerified: !!u.emailVerified,
+        accountStatus: u.accountStatus || 'active',
+        createdAt: u.createdAt || null,
+        lastLogin,
+        lastActive,
+        lastSeen: seenCandidates.length ? new Date(Math.max(...seenCandidates)) : null,
+      };
+    });
+
+    const now = Date.now();
+    const within = (d, ms) => d && now - new Date(d).getTime() <= ms;
+    const DAY = 24 * 60 * 60 * 1000;
+    const stats = {
+      total: users.length,
+      onlineNow: users.filter((u) => within(u.lastSeen, 5 * 60 * 1000)).length,
+      activeToday: users.filter((u) => within(u.lastSeen, DAY)).length,
+      active7d: users.filter((u) => within(u.lastSeen, 7 * DAY)).length,
+      new7d: users.filter((u) => within(u.createdAt, 7 * DAY)).length,
+      google: users.filter((u) => u.signupMethod === 'google').length,
+    };
+
+    res.json({ success: true, data: users, stats });
+  } catch (err) {
+    console.error('[admin] users list error:', err.message);
+    res.status(500).json({ success: false, message: 'Failed to load users' });
+  }
+});
+
 /* ── RAG ──────────────────────────── */
 router.get('/rag', async (_req, res) => res.json({ success: true, data: (await readConfig()).rag }));
 router.put('/rag', async (req, res) => {

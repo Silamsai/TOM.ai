@@ -6,7 +6,7 @@ Drop files into `frontend/public/assets/`. Paths are wired from `frontend/src/co
 
 | File | Purpose |
 |------|---------|
-| `logo-primary.png` | Main logo (navbar, chat) — replaces `/images/logo.png` when present |
+| `logo-primary.png` | Main logo (navbar, chat) — replaces the built-in cat logo (`CatLogo` component) when present |
 | `logo-mark.svg` | Small icon / favicon source |
 | `logo-animated.glb` | 3D spinning logo (intro + welcome hero) |
 | `logo-intro.webm` | Optional video loop for splash (transparent bg) |

@@ -119,7 +119,7 @@ video {
 }
 
 /* Logo Hover Animation */
-img[src*="logo.png"],
+img[src*="tom-cat.svg"],
 img[src*="logo.svg"],
 .animated-logo,
 .logo-animate {
@@ -127,7 +127,7 @@ img[src*="logo.svg"],
   cursor: pointer;
 }
 
-img[src*="logo.png"]:hover,
+img[src*="tom-cat.svg"]:hover,
 img[src*="logo.svg"]:hover,
 .animated-logo:hover,
 .logo-animate:hover {
