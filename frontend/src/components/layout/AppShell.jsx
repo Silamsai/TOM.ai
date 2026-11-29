@@ -25,9 +25,7 @@ const TABS = [
  */
 const AppShell = ({
   children,
-  showSidebar = false,
-  sidebarOpen = false,
-  onSidebarOpenChange,
+  showSidebar = true,
   onSessionChange,
   onNewChat,
   leftExtra = null,
@@ -42,6 +40,14 @@ const AppShell = ({
   const guest = getGuestProfile();
   const [theme, setTheme] = useState(getTheme);
   const [connectOpen, setConnectOpen] = useState(false);
+  // Sidebar: full when open, icon rail when closed (desktop). Remembered across pages.
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () => window.innerWidth >= 1024 && localStorage.getItem('tom_sidebar_open') === 'true'
+  );
+  const onSidebarOpenChange = (open) => {
+    setSidebarOpen(open);
+    if (window.innerWidth >= 1024) localStorage.setItem('tom_sidebar_open', open ? 'true' : 'false');
+  };
   const [showProfileDropdown, setShowProfileDropdown] = useState(false);
   const profileDropdownRef = useRef(null);
 
@@ -86,21 +92,21 @@ const AppShell = ({
       {showSidebar && (
         <ChatSidebar
           isOpen={sidebarOpen}
-          onClose={() => onSidebarOpenChange?.(false)}
+          onClose={() => onSidebarOpenChange(false)}
+          onOpen={() => onSidebarOpenChange(true)}
           onSessionChange={onSessionChange}
           onNewChat={onNewChat}
           isAuthenticated={!!token}
-          userName={displayName}
         />
       )}
 
       <div className="chat-main-v2">
-        <header className="chat-nav-v2">
+        <header className={`chat-nav-v2${showSidebar ? ' chat-nav-v2--with-sidebar' : ''}`}>
           <div className="chat-nav-left">
             {showSidebar && (
               <button
-                className="chat-nav-hamburger"
-                onClick={() => onSidebarOpenChange?.(!sidebarOpen)}
+                className="chat-nav-hamburger chat-nav-mobile-only"
+                onClick={() => onSidebarOpenChange(!sidebarOpen)}
                 aria-label="Toggle sidebar"
                 title="Chat history"
                 type="button"
@@ -108,13 +114,14 @@ const AppShell = ({
                 <Menu size={18} />
               </button>
             )}
-            <Link to="/chat" className="chat-nav-logo" style={{ textDecoration: 'none' }}>
+            <Link to="/chat" className={`chat-nav-logo${showSidebar ? ' chat-nav-mobile-only' : ''}`} style={{ textDecoration: 'none' }}>
               <img src="/images/logo.png" alt="tom.ai" width="26" height="26" style={{ borderRadius: '7px', objectFit: 'contain' }} />
               <span>tom.ai</span>
             </Link>
             {leftExtra}
           </div>
 
+          {!showSidebar && (
           <nav className="chat-nav-center">
             {TABS.map(({ to, id, label, Icon }) => (
               <Link
@@ -128,6 +135,7 @@ const AppShell = ({
               </Link>
             ))}
           </nav>
+          )}
 
           <div className="chat-nav-right">
             {rightExtra}
@@ -154,7 +162,7 @@ const AppShell = ({
               {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
             </button>
 
-            <div className="chat-profile-wrapper" ref={profileDropdownRef}>
+            <div className={`chat-profile-wrapper${showSidebar ? ' chat-nav-mobile-only' : ''}`} ref={profileDropdownRef}>
               <div
                 className="chat-user-avatar"
                 title={user?.name || guest?.name || 'Guest'}

@@ -99,7 +99,6 @@ const ImageGen = () => {
     const token = getToken();
 
     /* sidebar */
-    const [sidebarOpen, setSidebarOpen] = useState(false);
     const [, setSessionId] = useState(() => getOrCreateCurrentSession().id);
 
     /* image gen state */
@@ -252,9 +251,6 @@ const ImageGen = () => {
 
     return (
         <AppShell
-            showSidebar
-            sidebarOpen={sidebarOpen}
-            onSidebarOpenChange={setSidebarOpen}
             onSessionChange={handleSessionChange}
             onNewChat={handleNewChat}
             showConnect={!!token}

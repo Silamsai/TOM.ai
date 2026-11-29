@@ -4,7 +4,7 @@ import { sendChatMessage, getChatHistory, uploadRagDocument, getRagDocuments, de
 import ChatMessage from '../components/ChatMessage';
 import AppShell from '../components/layout/AppShell';
 import AnimatedLogo from '../components/three/AnimatedLogo';
-import { getToken, getUser, getGuestProfile } from '../utils/storage';
+import { getToken } from '../utils/storage';
 import { generateGuestResponse } from '../utils/guestAI';
 import {
   getOrCreateCurrentSession, getSession,
@@ -359,12 +359,8 @@ const KnowledgeBasePanel = ({ onClose, onUploadSuccess }) => {
 const Chat = () => {
   const navigate = useNavigate();
   const token = getToken();
-  const user = getUser();
-  const guest = getGuestProfile();
   // Chat mode: 'standard' | 'personal'
   const [chatMode, setChatMode] = useState(() => localStorage.getItem('tom_chat_mode') || 'standard');
-
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sessionId, setSessionId] = useState(() => getOrCreateCurrentSession().id);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
@@ -892,9 +888,6 @@ const Chat = () => {
 
   return (
     <AppShell
-      showSidebar
-      sidebarOpen={sidebarOpen}
-      onSidebarOpenChange={setSidebarOpen}
       onSessionChange={handleSessionChange}
       onNewChat={handleNewChat}
       leftExtra={modeToggle}
@@ -945,17 +938,12 @@ const Chat = () => {
                   type={msg.type}
                   message={msg.message}
                   timestamp={msg.timestamp}
-                  userPicture={user?.picture}
-                  userName={user?.name || guest?.name || 'Guest'}
                   onReply={setReplyingTo}
                   attachments={msg.attachments}
                 />
               ))}
               {loading && (
                 <div className="message-row bot">
-                  <div className="message-avatar" aria-hidden="true">
-                    <img src="/images/logo.png" alt="tom.ai" width="22" height="22" style={{ borderRadius: '6px', objectFit: 'contain' }} />
-                  </div>
                   <div className="message-content-wrap">
                     <div className="chat-typing-indicator" aria-label="tom.ai is typing">
                       <div className="typing-dot" /><div className="typing-dot" /><div className="typing-dot" />

@@ -1,6 +1,8 @@
 import React from 'react';
 import { formatTime } from '../utils/validators';
 import { CornerUpLeft, Copy, FileText, Check, Paperclip, Download, ZoomIn, X } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import '../styles/components.css';
 import { jsPDF } from 'jspdf';
 
@@ -66,143 +68,38 @@ const CodeBlock = ({ lang, code }) => {
   );
 };
 
-const renderMarkdown = (text, onImageClick) => {
-  if (!text) return '';
-  const lines = text.split('\n');
-  let inCode = false, codeLines = [], codeLang = '';
-  const result = [];
-
-  lines.forEach((raw, i) => {
-    if (raw.startsWith('```')) {
-      if (!inCode) { inCode = true; codeLang = raw.slice(3).trim(); codeLines = []; }
-      else {
-        result.push(
-          <CodeBlock key={`cb-${i}`} lang={codeLang} code={codeLines.join('\n')} />
-        );
-        inCode = false; codeLines = []; codeLang = '';
-      }
-      return;
-    }
-    if (inCode) { codeLines.push(raw); return; }
-    if (!raw.trim()) { result.push(<div key={`sp-${i}`} style={{ height: 8 }} />); return; }
-
-    const inline = (str) => {
-      const parts = []; let rem = str, k = 0;
-      while (rem.length) {
-        const bb = rem.indexOf('**');
-        const bt = rem.indexOf('`');
-        const it = rem.search(/(?<!\*)\*(?!\*)/);
-        const img = rem.indexOf('![');
-        const link = rem.indexOf('[');
-
-        const mins = [
-          { type: 'bb', idx: bb },
-          { type: 'bt', idx: bt },
-          { type: 'it', idx: it },
-          { type: 'img', idx: img },
-          { type: 'link', idx: (link === img + 1 && img !== -1) ? -1 : link }
-        ].filter(x => x.idx >= 0);
-
-        if (!mins.length) { parts.push(<span key={k++}>{rem}</span>); break; }
-
-        mins.sort((a, b) => a.idx - b.idx);
-        const first = mins[0];
-
-        if (first.idx > 0) {
-          parts.push(<span key={k++}>{rem.slice(0, first.idx)}</span>);
-        }
-
-        rem = rem.slice(first.idx);
-
-        if (first.type === 'bb' && rem.startsWith('**')) {
-          const e = rem.indexOf('**', 2);
-          if (e > 1) {
-            parts.push(<strong key={k++}>{rem.slice(2, e)}</strong>);
-            rem = rem.slice(e + 2);
-            continue;
-          }
-        }
-        if (first.type === 'bt' && rem.startsWith('`')) {
-          const e = rem.indexOf('`', 1);
-          if (e > 0) {
-            parts.push(<code key={k++} className="msg-inline-code">{rem.slice(1, e)}</code>);
-            rem = rem.slice(e + 1);
-            continue;
-          }
-        }
-        if (first.type === 'it' && rem.startsWith('*')) {
-          const e = rem.indexOf('*', 1);
-          if (e > 0) {
-            parts.push(<em key={k++}>{rem.slice(1, e)}</em>);
-            rem = rem.slice(e + 1);
-            continue;
-          }
-        }
-        if (first.type === 'img' && rem.startsWith('![')) {
-          const closeBracket = rem.indexOf(']');
-          if (closeBracket > 1) {
-            const openParen = rem.indexOf('(', closeBracket);
-            if (openParen === closeBracket + 1) {
-              const closeParen = rem.indexOf(')', openParen);
-              if (closeParen > openParen) {
-                const alt = rem.slice(2, closeBracket);
-                const url = rem.slice(openParen + 1, closeParen);
-                parts.push(
-                  <div
-                    key={k++}
-                    className="chat-msg-img-container"
-                    onClick={() => onImageClick && onImageClick(url)}
-                  >
-                    <img src={url} alt={alt} />
-                    <div className="chat-msg-img-hover-overlay">
-                      <ZoomIn size={20} color="#fff" />
-                    </div>
-                  </div>
-                );
-                rem = rem.slice(closeParen + 1);
-                continue;
-              }
-            }
-          }
-        }
-        if (first.type === 'link' && rem.startsWith('[')) {
-          const closeBracket = rem.indexOf(']');
-          if (closeBracket > 0) {
-            const openParen = rem.indexOf('(', closeBracket);
-            if (openParen === closeBracket + 1) {
-              const closeParen = rem.indexOf(')', openParen);
-              if (closeParen > openParen) {
-                const text = rem.slice(1, closeBracket);
-                const url = rem.slice(openParen + 1, closeParen);
-                parts.push(
-                  <a key={k++} href={url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--grey-100)', textDecoration: 'underline' }}>
-                    {text}
-                  </a>
-                );
-                rem = rem.slice(closeParen + 1);
-                continue;
-              }
-            }
-          }
-        }
-
-        parts.push(<span key={k++}>{rem[0]}</span>);
-        rem = rem.slice(1);
-      }
-      return parts;
-    };
-
-    if (/^[-*•] /.test(raw)) { result.push(<div key={i} className="msg-bullet">• {inline(raw.replace(/^[-*•] /, ''))}</div>); return; }
-    if (/^\d+\. /.test(raw)) { result.push(<div key={i} className="msg-bullet">{inline(raw)}</div>); return; }
-    result.push(<div key={i} className="msg-line">{inline(raw)}</div>);
-  });
-  if (inCode && codeLines.length > 0) {
-    result.push(
-      <CodeBlock key="cb-unclosed" lang={codeLang} code={codeLines.join('\n')} />
-    );
-  }
-  return result;
-};
+/* Markdown → React, ChatGPT-style (headings, lists, tables, rules, code, links, images) */
+const MarkdownBody = ({ text, onImageClick }) => (
+  <ReactMarkdown
+    remarkPlugins={[remarkGfm]}
+    components={{
+      pre: ({ children }) => {
+        const child = React.Children.toArray(children)[0];
+        const cls = child?.props?.className || '';
+        const lang = (/language-([\w+-]+)/.exec(cls) || [])[1] || '';
+        const code = String(child?.props?.children ?? '').replace(/\n$/, '');
+        return <CodeBlock lang={lang} code={code} />;
+      },
+      code: ({ className, children }) => <code className={`msg-inline-code ${className || ''}`.trim()}>{children}</code>,
+      a: ({ href, children }) => (
+        <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
+      ),
+      img: ({ src, alt }) => (
+        <span className="chat-msg-img-container" onClick={() => onImageClick && onImageClick(src)}>
+          <img src={src} alt={alt || ''} loading="lazy" />
+          <span className="chat-msg-img-hover-overlay">
+            <ZoomIn size={20} color="#fff" />
+          </span>
+        </span>
+      ),
+      table: ({ children }) => (
+        <div className="md-table-wrap"><table>{children}</table></div>
+      ),
+    }}
+  >
+    {text || ''}
+  </ReactMarkdown>
+);
 
 const renderAttachments = (attachments) => {
   if (!attachments || attachments.length === 0) return null;
@@ -234,14 +131,11 @@ const renderAttachments = (attachments) => {
   );
 };
 
-const ChatMessage = ({ message, type, timestamp, userPicture, userName, onReply, attachments }) => {
-  const [isHovered, React_setIsHovered] = React.useState(false);
+const ChatMessage = ({ message, type, timestamp, onReply, attachments }) => {
+  const [copied, setCopied] = React.useState(false);
   const [lightboxUrl, setLightboxUrl] = React.useState(null);
 
   const isUser = type === 'user';
-  const initials = userName
-    ? userName.trim().split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
-    : 'G';
 
   const downloadPDF = () => {
     try {
@@ -268,6 +162,10 @@ const ChatMessage = ({ message, type, timestamp, userPicture, userName, onReply,
 
       // Clean markdown tags for the PDF
       const cleanMessage = message
+        .replace(/^#{1,6}\s+/gm, '')
+        .replace(/^\s*[-*_]{3,}\s*$/gm, '')
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
         .replace(/\*\*(.*?)\*\*/g, '$1')
         .replace(/\*(.*?)\*/g, '$1')
         .replace(/`(.*?)`/g, '$1');
@@ -302,59 +200,41 @@ const ChatMessage = ({ message, type, timestamp, userPicture, userName, onReply,
     a.click();
   };
 
+  const handleCopy = () => {
+    const done = () => { setCopied(true); setTimeout(() => setCopied(false), 1500); };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(message).then(done).catch(() => { });
+  };
+
   return (
-    <div
-      className={`message-row ${isUser ? 'user' : 'bot'}`}
-      onMouseEnter={() => React_setIsHovered(true)}
-      onMouseLeave={() => React_setIsHovered(false)}
-    >
-      {/* Avatar */}
-      <div className="message-avatar" aria-hidden="true">
-        {isUser ? (
-          userPicture
-            ? <img src={userPicture} alt="You" className="msg-avatar-img" referrerPolicy="no-referrer" />
-            : <span className="msg-avatar-initials">{initials}</span>
-        ) : (
-          <img src="/images/logo.png" alt="tom.ai" className="msg-avatar-img msg-avatar-bot" style={{ width: 18, height: 18, objectFit: 'contain', borderRadius: '4px' }} />
-        )}
-      </div>
+    <div className={`message-row ${isUser ? 'user' : 'bot'}`}>
       <div className="message-content-wrap">
-        <div className="message-bubble">
-          {isUser ? message : renderMarkdown(message, setLightboxUrl)}
-          {renderAttachments(attachments)}
-        </div>
-        <div className="message-meta-wrap" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
-          {timestamp && <div className="message-meta" style={{ marginTop: 0 }}>{formatTime(timestamp)}</div>}
-          {isHovered && onReply && (
-            <button
-              onClick={() => onReply(message)}
-              className="msg-reply-btn"
-              style={{ background: 'none', border: 'none', color: '#888', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: 0 }}
-              title="Reply"
-            >
-              <CornerUpLeft size={12} />
+        {isUser ? (
+          <div className="message-bubble">
+            {message}
+            {renderAttachments(attachments)}
+          </div>
+        ) : (
+          <div className="message-markdown">
+            <MarkdownBody text={message} onImageClick={setLightboxUrl} />
+            {renderAttachments(attachments)}
+          </div>
+        )}
+
+        <div className="message-actions">
+          <button type="button" className="msg-action-btn" onClick={handleCopy} title={copied ? 'Copied' : 'Copy'} aria-label="Copy message">
+            {copied ? <Check size={15} /> : <Copy size={15} />}
+          </button>
+          {onReply && (
+            <button type="button" className="msg-action-btn" onClick={() => onReply(message)} title="Reply" aria-label="Reply to message">
+              <CornerUpLeft size={15} />
             </button>
           )}
-          {isHovered && (
-            <button
-              onClick={() => navigator.clipboard.writeText(message)}
-              className="msg-copy-btn"
-              style={{ background: 'none', border: 'none', color: '#888', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: 0 }}
-              title="Copy"
-            >
-              <Copy size={12} />
+          {!isUser && (
+            <button type="button" className="msg-action-btn" onClick={downloadPDF} title="Export as PDF" aria-label="Export as PDF">
+              <FileText size={15} />
             </button>
           )}
-          {isHovered && !isUser && (
-            <button
-              onClick={downloadPDF}
-              className="msg-pdf-btn"
-              style={{ background: 'none', border: 'none', color: '#888', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: 0 }}
-              title="Export as PDF"
-            >
-              <FileText size={12} />
-            </button>
-          )}
+          {timestamp && <span className="message-meta">{formatTime(timestamp)}</span>}
         </div>
       </div>
 

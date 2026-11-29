@@ -4027,8 +4027,8 @@ body.light-mode .message-row.bot .message-bubble {
 }
 
 body.light-mode .message-row.user .message-bubble {
-  background: linear-gradient(135deg, var(--grey-500) 0%, var(--grey-400) 100%);
-  color: #ffffff;
+  background: #ececf1;
+  color: #111;
   border: none;
 }
 

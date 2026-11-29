@@ -1,13 +1,15 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Search } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  Search, SquarePen, Image as ImageIcon, ListChecks, LayoutGrid, PanelLeftOpen, PanelLeftClose, Settings, LogOut, LogIn,
+} from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getAllSessions, createSession, deleteSession, setCurrentId, getCurrentId, renameSession } from '../utils/chatSessions';
 import {
   getGoogleConnectUrl, getUserIntegrations,
   revokeGmailAccess, revokeCalendarAccess, revokeTasksAccess, revokeDriveAccess, revokeAllGoogle,
   getConnectorStatus, getConnectorConnectUrl, disconnectConnector, deleteChatConversation
 } from '../services/api';
-import { getUser, getGuestProfile, getToken } from '../utils/storage';
+import { getUser, getGuestProfile, getToken, clearAll } from '../utils/storage';
 import {
   IconTrash, IconClose, IconPencil,
   IconConnect, IconPlug, IconLock, IconCheck, IconLoader,
@@ -375,22 +377,42 @@ export const ConnectModal = ({ onClose }) => {
   );
 };
 
-/* ── Main Sidebar (ChatGPT-style) ── */
-const ChatSidebar = ({ isOpen, onClose, onSessionChange, onNewChat, isAuthenticated, userName }) => {
+/* ── Main Sidebar ──
+ * Desktop: open = full sidebar, closed = slim icon rail.
+ * Mobile (<1024px): open = slide-over drawer, closed = hidden (header hamburger opens it).
+ */
+const ChatSidebar = ({ isOpen, onClose, onOpen, onSessionChange, onNewChat, isAuthenticated }) => {
   const location = useLocation();
+  const navigate = useNavigate();
   const [, forceUpdate] = useState(0);
   const [connectOpen, setConnectOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
   const [editingSessionId, setEditingSessionId] = useState(null);
   const [editTitleText, setEditTitleText] = useState('');
-  const [showMore, setShowMore] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef(null);
+  const railMenuRef = useRef(null);
 
   const user = getUser();
   const guest = getGuestProfile();
+  const displayName = user?.name || guest?.name || 'Guest';
+  const subLine = isAuthenticated ? (user?.email || '') : 'Guest mode';
 
-  const initials = ((user?.name || guest?.name || 'G')
-    .split(' ').map(w => w[0]).join('').toUpperCase().substring(0, 2));
+  const initials = (displayName.split(' ').map(w => w[0]).join('').toUpperCase().substring(0, 2));
+
+  const isMobile = () => window.innerWidth < 1024;
+
+  useEffect(() => {
+    if (!userMenuOpen) return undefined;
+    const onOutside = (e) => {
+      const inSidebar = userMenuRef.current && userMenuRef.current.contains(e.target);
+      const inRail = railMenuRef.current && railMenuRef.current.contains(e.target);
+      if (!inSidebar && !inRail) setUserMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, [userMenuOpen]);
 
   const refresh = () => forceUpdate(n => n + 1);
   const sessions = getAllSessions();
@@ -400,14 +422,26 @@ const ChatSidebar = ({ isOpen, onClose, onSessionChange, onNewChat, isAuthentica
     ? sessions.filter(s => s.title?.toLowerCase().includes(searchQuery.toLowerCase()))
     : sessions;
 
+  const goTo = (path) => {
+    navigate(path);
+    if (isMobile()) onClose();
+  };
+
   const handleNew = () => {
-    const s = createSession(); refresh(); onNewChat(s);
-    if (window.innerWidth < 1024) onClose();
+    if (location.pathname !== '/chat') navigate('/chat');
+    const s = createSession(); refresh(); onNewChat && onNewChat(s);
+    if (isMobile()) onClose();
+  };
+
+  const handleOpenSearch = () => {
+    setShowSearch(true);
+    if (!isOpen) onOpen && onOpen();
   };
 
   const handleSelect = (id) => {
-    setCurrentId(id); refresh(); onSessionChange(id);
-    if (window.innerWidth < 1024) onClose();
+    if (location.pathname !== '/chat') navigate('/chat');
+    setCurrentId(id); refresh(); onSessionChange && onSessionChange(id);
+    if (isMobile()) onClose();
   };
 
   const handleDelete = (e, id) => {
@@ -417,8 +451,8 @@ const ChatSidebar = ({ isOpen, onClose, onSessionChange, onNewChat, isAuthentica
     if (isAuthenticated) deleteChatConversation(id).catch(() => { });
     if (id === currentId) {
       const rest = getAllSessions();
-      if (rest.length > 0) { setCurrentId(rest[0].id); onSessionChange(rest[0].id); }
-      else { const s = createSession(); onNewChat(s); }
+      if (rest.length > 0) { setCurrentId(rest[0].id); onSessionChange && onSessionChange(rest[0].id); }
+      else { const s = createSession(); onNewChat && onNewChat(s); }
     }
   };
 
@@ -438,149 +472,133 @@ const ChatSidebar = ({ isOpen, onClose, onSessionChange, onNewChat, isAuthentica
     else if (e.key === 'Escape') setEditingSessionId(null);
   };
 
+  const handleLogout = () => {
+    setUserMenuOpen(false);
+    clearAll();
+    navigate('/login');
+  };
+
+  const NAV_ITEMS = [
+    { key: 'images', label: 'Images', Icon: ImageIcon, onClick: () => goTo('/image-gen'), active: location.pathname === '/image-gen' },
+    { key: 'tasks', label: 'Tasks', Icon: ListChecks, onClick: () => goTo('/todos'), active: location.pathname === '/todos' },
+    { key: 'apps', label: 'Apps', Icon: LayoutGrid, onClick: () => setConnectOpen(true), active: false },
+  ];
+
+  const Avatar = ({ size = 30 }) => (
+    <span className="sb-avatar" style={{ width: size, height: size }}>
+      {user?.picture
+        ? <img src={user.picture} alt={displayName} referrerPolicy="no-referrer" />
+        : <span>{initials}</span>}
+    </span>
+  );
+
+  const UserMenu = ({ className = '' }) => (
+    <div className={`sb-user-menu ${className}`} role="menu">
+      <div className="sb-user-menu-head">
+        <div className="sb-user-menu-name">{displayName}</div>
+        {subLine && <div className="sb-user-menu-sub">{subLine}</div>}
+      </div>
+      <button type="button" className="sb-user-menu-item" role="menuitem" onClick={() => { setUserMenuOpen(false); goTo('/settings'); }}>
+        <Settings size={15} /> Settings
+      </button>
+      {isAuthenticated ? (
+        <button type="button" className="sb-user-menu-item sb-user-menu-danger" role="menuitem" onClick={handleLogout}>
+          <LogOut size={15} /> Log out
+        </button>
+      ) : (
+        <button type="button" className="sb-user-menu-item" role="menuitem" onClick={() => { setUserMenuOpen(false); navigate('/login'); }}>
+          <LogIn size={15} /> Sign in
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <>
-      {isOpen && window.innerWidth < 1024 && (
+      {/* ═══ Collapsed icon rail (desktop only) ═══ */}
+      {!isOpen && (
+        <nav className="sidebar-rail" aria-label="Main navigation">
+          <button type="button" className="rail-btn rail-logo" onClick={onOpen} title="Open sidebar" aria-label="Open sidebar">
+            <img src="/images/logo.png" alt="" className="rail-logo-img" />
+            <PanelLeftOpen size={18} className="rail-logo-expand" />
+          </button>
+          <button type="button" className="rail-btn" onClick={handleNew} title="New chat" aria-label="New chat">
+            <SquarePen size={18} />
+          </button>
+          <button type="button" className="rail-btn" onClick={handleOpenSearch} title="Search chats" aria-label="Search chats">
+            <Search size={18} />
+          </button>
+          {NAV_ITEMS.map(({ key, label, Icon, onClick, active }) => (
+            <button key={key} type="button" className={`rail-btn${active ? ' active' : ''}`} onClick={onClick} title={label} aria-label={label}>
+              <Icon size={18} />
+            </button>
+          ))}
+
+          <div className="rail-spacer" />
+
+          <div className="rail-user" ref={railMenuRef}>
+            <button type="button" className="rail-btn rail-avatar-btn" onClick={() => setUserMenuOpen(v => !v)} title={displayName} aria-label="Account menu">
+              <Avatar size={30} />
+            </button>
+            {userMenuOpen && <UserMenu className="sb-user-menu--rail" />}
+          </div>
+        </nav>
+      )}
+
+      {isOpen && isMobile() && (
         <div className="sidebar-backdrop" onClick={onClose} aria-hidden="true" />
       )}
 
-      <aside className={`chat-sidebar ${isOpen ? 'open' : ''}`} aria-label="Chat navigation">
-
-        {/* ── TOP: brand + collapse btn ── */}
+      {/* ═══ Full sidebar ═══ */}
+      <aside className={`chat-sidebar ${isOpen ? 'open' : ''}`} aria-label="Chat navigation" aria-hidden={!isOpen}>
         <div className="sidebar-top-bar">
-          <div className="sidebar-brand">
+          <Link to="/chat" className="sidebar-brand" onClick={() => { if (isMobile()) onClose(); }}>
             <img src="/images/logo.png" alt="tom.ai" width="22" height="22" style={{ borderRadius: '6px', objectFit: 'contain' }} />
             <span>tom.ai</span>
+          </Link>
+          <div className="sidebar-top-actions">
+            <button className="sidebar-icon-btn" onClick={() => setShowSearch(v => !v)} title="Search chats" aria-label="Search chats">
+              <Search size={17} />
+            </button>
+            <button className="sidebar-icon-btn" onClick={onClose} title="Close sidebar" aria-label="Close sidebar">
+              <PanelLeftClose size={17} />
+            </button>
           </div>
-          <button className="sidebar-icon-btn sidebar-collapse-btn" onClick={onClose} title="Close sidebar" aria-label="Close sidebar">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <line x1="9" y1="3" x2="9" y2="21" />
-            </svg>
-          </button>
         </div>
 
-        {/* ── NEW CHAT button ── */}
-        <button id="sidebar-new-chat" className="sidebar-new-btn" onClick={handleNew}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-          </svg>
-          New chat
-        </button>
-
-        {/* ── PRIMARY NAV ITEMS ── */}
         <nav className="sidebar-nav-list">
-          <button
-            className="sidebar-nav-item"
-            onClick={() => setShowSearch(v => !v)}
-            title="Search chats"
-          >
-            <span className="sidebar-nav-icon">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-            </span>
-            <span className="sidebar-nav-label">Search chats</span>
+          <button id="sidebar-new-chat" className="sidebar-nav-item" onClick={handleNew}>
+            <span className="sidebar-nav-icon"><SquarePen size={17} /></span>
+            <span className="sidebar-nav-label">New chat</span>
           </button>
-
-          {showSearch && (
-            <div className="sidebar-search-box">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-              <input
-                type="text"
-                placeholder="Search your chats..."
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                autoFocus
-                className="sidebar-search-input"
-              />
-              {searchQuery && (
-                <button onClick={() => setSearchQuery('')} className="sidebar-search-clear">
-                  <IconClose />
-                </button>
-              )}
-            </div>
-          )}
-
-          <Link
-            to="/todos"
-            className={`sidebar-nav-item${location.pathname === '/todos' ? ' active' : ''}`}
-            onClick={() => { if (window.innerWidth < 1024) onClose(); }}
-            title="Tasks"
-          >
-            <span className="sidebar-nav-icon">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="3" width="18" height="18" rx="3" /><path d="M9 12l2 2 4-4" />
-              </svg>
-            </span>
-            <span className="sidebar-nav-label">Tasks</span>
-          </Link>
-
-          <Link
-            to="/image-gen"
-            className={`sidebar-nav-item${location.pathname === '/image-gen' ? ' active' : ''}`}
-            onClick={() => { if (window.innerWidth < 1024) onClose(); }}
-            title="Image Generator"
-          >
-            <span className="sidebar-nav-icon">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" />
-              </svg>
-            </span>
-            <span className="sidebar-nav-label">Image Gen</span>
-          </Link>
-
-          <button
-            className="sidebar-nav-item"
-            onClick={() => setConnectOpen(true)}
-            title="Connect apps"
-          >
-            <span className="sidebar-nav-icon">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" />
-              </svg>
-            </span>
-            <span className="sidebar-nav-label">Apps</span>
-          </button>
-
-          {showMore && (
-            <>
-              <button
-                className="sidebar-nav-item"
-                onClick={() => setConnectOpen(true)}
-                title="Connect integrations"
-              >
-                <span className="sidebar-nav-icon">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                  </svg>
-                </span>
-                <span className="sidebar-nav-label">Connect</span>
-              </button>
-            </>
-          )}
-
-          <button
-            className="sidebar-nav-item sidebar-nav-more"
-            onClick={() => setShowMore(v => !v)}
-            title={showMore ? 'Show less' : 'More options'}
-          >
-            <span className="sidebar-nav-icon">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
-                <circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" />
-              </svg>
-            </span>
-            <span className="sidebar-nav-label">{showMore ? 'Less' : 'More'}</span>
-          </button>
+          {NAV_ITEMS.map(({ key, label, Icon, onClick, active }) => (
+            <button key={key} type="button" className={`sidebar-nav-item${active ? ' active' : ''}`} onClick={onClick}>
+              <span className="sidebar-nav-icon"><Icon size={17} /></span>
+              <span className="sidebar-nav-label">{label}</span>
+            </button>
+          ))}
         </nav>
 
-        <div className="sidebar-divider" />
+        {showSearch && (
+          <div className="sidebar-search-box">
+            <Search size={13} />
+            <input
+              type="text"
+              placeholder="Search your chats..."
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              autoFocus
+              className="sidebar-search-input"
+            />
+            {(searchQuery || showSearch) && (
+              <button onClick={() => { setSearchQuery(''); setShowSearch(false); }} className="sidebar-search-clear" aria-label="Close search">
+                <IconClose />
+              </button>
+            )}
+          </div>
+        )}
 
-        {/* ── RECENTS ── */}
-        <div className="sidebar-section-label">Recents</div>
+        <div className="sidebar-section-label">Chats</div>
         <div className="sidebar-sessions" role="list">
           {filteredSessions.length === 0 ? (
             <p className="sidebar-empty">
@@ -590,7 +608,7 @@ const ChatSidebar = ({ isOpen, onClose, onSessionChange, onNewChat, isAuthentica
             <div
               key={s.id}
               role="listitem"
-              className={`sidebar-session ${s.id === currentId ? 'active' : ''}`}
+              className={`sidebar-session ${s.id === currentId && location.pathname === '/chat' ? 'active' : ''}`}
               onClick={() => handleSelect(s.id)}
             >
               <div className="ss-info">
@@ -623,45 +641,16 @@ const ChatSidebar = ({ isOpen, onClose, onSessionChange, onNewChat, isAuthentica
           ))}
         </div>
 
-        {/* ── FOOTER: user info + settings ── */}
-        <div className="sidebar-footer">
-          <div className="sidebar-divider" style={{ margin: '0 0 10px' }} />
-
-          <Link
-            to="/settings"
-            id="sidebar-settings"
-            className={`sidebar-nav-item${location.pathname === '/settings' ? ' active' : ''}`}
-            onClick={() => { if (window.innerWidth < 1024) onClose(); }}
-            title="Settings"
-          >
-            <span className="sidebar-nav-icon">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-              </svg>
+        {/* ── Footer: account ── */}
+        <div className="sidebar-footer" ref={userMenuRef}>
+          {userMenuOpen && isOpen && <UserMenu className="sb-user-menu--sidebar" />}
+          <button type="button" className="sidebar-user-row" onClick={() => setUserMenuOpen(v => !v)} aria-label="Account menu">
+            <Avatar size={32} />
+            <span className="sidebar-user-info">
+              <span className="sidebar-user-name">{displayName}</span>
+              {subLine && <span className="sidebar-user-plan">{subLine}</span>}
             </span>
-            <span className="sidebar-nav-label">Settings</span>
-          </Link>
-
-          {/* User row at very bottom */}
-          <div className="sidebar-user-row">
-            <div className="sidebar-user-avatar">
-              {user?.picture ? (
-                <img src={user.picture} alt={user?.name} width="32" height="32" style={{ borderRadius: '50%', objectFit: 'cover' }} />
-              ) : (
-                <span>{initials}</span>
-              )}
-            </div>
-            <div className="sidebar-user-info">
-              <div className="sidebar-user-name">{user?.name || guest?.name || 'Guest'}</div>
-              <div className="sidebar-user-plan">{isAuthenticated ? 'Free' : 'Guest mode'}</div>
-            </div>
-            {!isAuthenticated && (
-              <Link to="/login" className="sidebar-upgrade-btn" title="Sign in to sync tasks and history">
-                Sign in
-              </Link>
-            )}
-          </div>
+          </button>
         </div>
       </aside>
 
