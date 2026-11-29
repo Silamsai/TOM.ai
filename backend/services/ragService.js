@@ -1,51 +1,24 @@
 /**
- * RAG Service — Gemini & MongoDB Vector Search
- * Provides semantic search over user data (emails, tasks, calendar, chats)
- * using Gemini's text-embedding-004 model and MongoDB vector document storage.
+ * RAG Service — Cloudflare Workers AI embeddings + Postgres (Neon) storage
+ * Provides semantic search over user data (emails, tasks, calendar, chats, uploads)
+ * using the @cf/baai/bge-base-en-v1.5 embedding model (768 dimensions).
  *
- * Cost-free: 100% free under same GEMINI_API_KEY.
- * No external signups/dependencies (Pinecone, OpenAI, etc. are NOT needed).
+ * Needs the `[ai] binding = "AI"` entry in wrangler.toml — no extra API key.
  */
 
-const { GoogleGenerativeAI } = require('@google/generative-ai');
 const VectorDocument = require('../models/VectorDocument');
 const PersonalDocument = require('../models/PersonalDocument');
-
-const getGenAI = () => {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
-    throw new Error('GEMINI_API_KEY is not configured in the Admin Panel or .env');
-  }
-  return new GoogleGenerativeAI(apiKey);
-};
+const { embed } = require('./aiClient');
 
 /**
- * Converts text into a 768-dimension vector embedding using Gemini gemini-embedding-001.
- * Includes retry with exponential backoff for rate-limit (429) errors.
+ * Converts text into a 768-dimension vector embedding (Workers AI).
  */
-const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-
-const getEmbedding = async (text, retries = 3) => {
-  const genAI = getGenAI();
-  const model = genAI.getGenerativeModel({ model: 'gemini-embedding-001' });
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    try {
-      const result = await model.embedContent({
-        content: { parts: [{ text: text.slice(0, 8000) }] },
-        outputDimensionality: 768,
-      });
-      return result.embedding.values;
-    } catch (error) {
-      const is429 = error.status === 429 || error.message?.includes('429');
-      if (is429 && attempt < retries) {
-        const wait = Math.pow(2, attempt) * 10000 + Math.random() * 2000; // 10s, 20s, 40s + jitter
-        console.warn(`[RAG] Rate limited, retrying in ${(wait / 1000).toFixed(1)}s (attempt ${attempt + 1}/${retries})`);
-        await sleep(wait);
-        continue;
-      }
-      console.error('[RAG] Failed to get embedding from Gemini:', error.message);
-      throw error;
-    }
+const getEmbedding = async (text) => {
+  try {
+    return await embed(text);
+  } catch (error) {
+    console.error('[RAG] Failed to get embedding from Workers AI:', error.message);
+    throw error;
   }
 };
 
@@ -66,7 +39,7 @@ function cosineSimilarity(vecA, vecB) {
 }
 
 /**
- * Indexes text content into MongoDB with its embedding vector.
+ * Indexes text content into Postgres with its embedding vector.
  */
 const indexDocument = async (userId, content, metadata = {}) => {
   if (!content || !content.trim()) return;
@@ -258,9 +231,9 @@ const indexPersonalDocument = async (userId, file) => {
     throw new Error('Document has no extractable text content.');
   }
 
-  // Chunk text: 2000 chars chunk size, 200 overlap
-  // Larger chunks = fewer API calls = stays under 100 RPM free tier limit
-  const chunkSize = 2000;
+  // Chunk text: 1500 chars chunk size, 200 overlap
+  // (bge-base-en-v1.5 reads up to 512 tokens per chunk)
+  const chunkSize = 1500;
   const overlap = 200;
   const chunks = [];
   let i = 0;
@@ -285,14 +258,12 @@ const indexPersonalDocument = async (userId, file) => {
   });
 
   try {
-    // Generate embeddings sequentially to respect the 100 RPM free tier limit.
-    // Each request is retried with exponential backoff on 429.
+    // Generate embeddings in batches (Workers AI accepts many texts per call)
+    const BATCH = 20;
     const embeddings = [];
-    for (let j = 0; j < chunks.length; j++) {
-      const emb = await getEmbedding(chunks[j]);
-      embeddings.push(emb);
-      // Small delay between requests to avoid bursts
-      if (j < chunks.length - 1) await sleep(700);
+    for (let j = 0; j < chunks.length; j += BATCH) {
+      const batch = await embed(chunks.slice(j, j + BATCH));
+      embeddings.push(...batch);
     }
 
     // Save vector documents

@@ -6,18 +6,18 @@ Product capabilities and the tech that powers each.
 
 - Try the assistant without an account.
 - Answers are generated **in the browser** (`frontend/src/utils/guestAI.js`).
-- No JWT, no Gemini call, limited capability.
+- No JWT, no Groq call, limited capability.
 
 ## Authenticated chat
 
 - Full conversational AI via `POST /api/chat/message`.
-- Default model: Gemini Flash family; admin can expose OpenAI/Anthropic models when keys exist.
+- Default model: Groq `openai/gpt-oss-120b`; admin can expose OpenAI/Anthropic models when keys exist.
 - Modes:
   - **Chat (standard)** — general assistant; may use broader RAG context
   - **Personal** — answers grounded in the user’s uploaded documents
 - Optional Google tools when Gmail/Calendar/Tasks are connected.
 
-**Tech:** Gemini (`geminiService.js`), ChatHistory model, Axios client.
+**Tech:** Groq (`geminiService.js`), ChatHistory model, Axios client.
 
 ## Personal RAG (Knowledge Base)
 
@@ -25,7 +25,7 @@ Product capabilities and the tech that powers each.
 - Documents are chunked, embedded, and stored per user.
 - Personal mode retrieves only that user’s docs.
 
-**Tech:** `ragService.js`, pdf-parse, Gemini embeddings, `PersonalDocument` + `VectorDocument`.  
+**Tech:** `ragService.js`, pdf-parse, Workers AI embeddings, `PersonalDocument` + `VectorDocument`.  
 Details: [Personal RAG](./rag.md).
 
 ## Tasks & reminders
@@ -46,12 +46,12 @@ Details: [Personal RAG](./rag.md).
 | Tasks | Google Tasks access |
 
 Connect flow is separate from Google sign-in.  
-**Tech:** `/api/oauth`, stored tokens on User, Gemini function/tool calling.
+**Tech:** `/api/oauth`, stored tokens on User, Groq function/tool calling.
 
 ## Image generation
 
 - Dedicated page `/image-gen` and chat “Generate Image” helper.
-- Backend calls Pollinations; optional Gemini prompt enhancement.
+- Backend calls Pollinations; optional Groq prompt enhancement.
 
 **Tech:** `/api/image`, Pollinations HTTP API.
 
@@ -71,7 +71,7 @@ Connect flow is separate from Google sign-in.
 - Separate admin password (`ADMIN_PASSWORD`); login disabled if unset.
 - Public model list for chat: `GET /api/admin/ai-models-public`.
 
-**Tech:** Admin JWT, Mongo `configs` document.
+**Tech:** Admin JWT, Postgres `configs` table.
 
 ## Scheduled jobs
 

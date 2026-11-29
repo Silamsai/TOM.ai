@@ -1,12 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Plug,
-  Settings,
-  HelpCircle,
   Terminal,
   Database,
-  Key,
-  Lock,
   User as UserIcon,
   LogOut,
   Sparkles,
@@ -17,10 +13,8 @@ import {
   Edit,
   LayoutDashboard,
   CheckCircle,
-  AlertTriangle,
   Cpu,
   X,
-  BookOpen,
   Zap,
   Bot,
   PenLine,
@@ -231,8 +225,8 @@ function MCPsTab({ toast }) {
 
 /* ══ AI Tab (Read-Only Status View) ═════════════════════════════════ */
 function AITab({ toast }) {
-  const [ai, setAi] = useState({ provider: 'gemini', model: '', allProviders: [] });
-  const [selectedProvId, setSelectedProvId] = useState('gemini');
+  const [ai, setAi] = useState({ provider: 'groq', model: '', allProviders: [] });
+  const [selectedProvId, setSelectedProvId] = useState('groq');
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [iconInput, setIconInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -248,7 +242,7 @@ function AITab({ toast }) {
   }, []);
 
   const activeProvider = (ai.allProviders || []).find(p => p.id === ai.provider);
-  const selectedProvider = (ai.allProviders || []).find(p => p.id === selectedProvId) || (ai.allProviders || []).find(p => p.id === 'gemini');
+  const selectedProvider = (ai.allProviders || []).find(p => p.id === selectedProvId) || (ai.allProviders || []).find(p => p.id === 'groq');
 
   // get configured key for current selected provider
   const isKeyLinked = ai.apiKeys && !!ai.apiKeys[selectedProvId];
@@ -258,7 +252,7 @@ function AITab({ toast }) {
     if (selectedProvider) {
       setIconInput(selectedProvider.icon || '');
     }
-  }, [selectedProvId, ai.allProviders]);
+  }, [selectedProvId, selectedProvider]);
 
   const getProviderIcon = (idOrProv, size = 16) => {
     const prov = typeof idOrProv === 'string'
@@ -278,7 +272,7 @@ function AITab({ toast }) {
 
     const id = prov?.id || idOrProv;
     switch (id) {
-      case 'gemini': return <Sparkles size={size} />;
+      case 'groq': return <Sparkles size={size} />;
       case 'openai': return <Brain size={size} />;
       case 'anthropic': return <Cpu size={size} />;
       default: return <Brain size={size} />;
@@ -286,7 +280,7 @@ function AITab({ toast }) {
   };
 
   const providerColors = {
-    gemini: 'linear-gradient(135deg, #4285f4 0%, #34a853 100%)',
+    groq: 'linear-gradient(135deg, #f55036 0%, #c2410c 100%)',
     openai: 'linear-gradient(135deg, #10a37f 0%, #1a7f64 100%)',
     anthropic: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)',
   };
@@ -445,10 +439,10 @@ function AITab({ toast }) {
           Active AI Provider
         </div>
         <div style={{ fontSize: 32, fontWeight: 800, marginBottom: 6 }}>
-          {activeProvider?.name || ai.provider || 'Gemini'}
+          {activeProvider?.name || ai.provider || 'Groq'}
         </div>
         <div style={{ fontSize: 14, opacity: 0.85, fontWeight: 500 }}>
-          Model: <strong>{ai.model || 'gemini-2.5-flash'}</strong>
+          Model: <strong>{ai.model || 'openai/gpt-oss-120b'}</strong>
         </div>
 
         {/* Model Selection Dropdown for Active Provider */}
@@ -496,7 +490,7 @@ function AITab({ toast }) {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12, marginBottom: 20 }}>
         {(ai.allProviders || [
-          { id: 'gemini', name: 'Google Gemini', models: [{ name: 'gemini-2.5-flash' }, { name: 'gemini-1.5-pro' }] },
+          { id: 'groq', name: 'Groq', models: [{ name: 'openai/gpt-oss-120b' }, { name: 'openai/gpt-oss-20b' }] },
           { id: 'openai', name: 'OpenAI', models: [{ name: 'gpt-4o' }, { name: 'gpt-4o-mini' }] },
           { id: 'anthropic', name: 'Anthropic', models: [{ name: 'claude-3.5-sonnet' }] },
         ]).map(p => {
@@ -616,7 +610,7 @@ function AITab({ toast }) {
                 type="password"
                 value={apiKeyInput}
                 onChange={e => setApiKeyInput(e.target.value)}
-                placeholder={selectedProvider.id === 'gemini' ? 'Enter Gemini API key (starts with AIza...)' : 'Enter API Key...'}
+                placeholder={selectedProvider.id === 'groq' ? 'Enter Groq API key (starts with gsk_...)' : 'Enter API Key...'}
                 disabled={busy}
                 style={{ flex: 1 }}
               />
@@ -628,11 +622,11 @@ function AITab({ toast }) {
                 {busy ? 'Saving...' : 'Link Key'}
               </button>
             </div>
-            {selectedProvider.id === 'gemini' && (
+            {selectedProvider.id === 'groq' && (
               <div style={{ marginTop: 6, fontSize: 11.5, color: 'var(--adm-dim)', display: 'flex', alignItems: 'center', gap: 4 }}>
                 <Info size={12} />
                 <span>
-                  Get a free key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--adm-accent2)', textDecoration: 'underline' }}>Google AI Studio</a>.
+                  Get a free key from <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--adm-accent2)', textDecoration: 'underline' }}>Groq Console</a>.
                 </span>
               </div>
             )}

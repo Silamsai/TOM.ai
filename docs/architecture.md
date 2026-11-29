@@ -1,22 +1,22 @@
 # Architecture — How TOM.ai works
 
-TOM.ai is a **React SPA** talking to a **Cloudflare Workers** API, with **MongoDB** for persistence and **Gemini** (plus optional providers) for AI.
+TOM.ai is a **React SPA** talking to a **Cloudflare Workers** API, with **Postgres (Neon)** for persistence and **Groq** (plus optional providers) for AI.
 
 ```mermaid
 flowchart LR
   User[User Browser]
   FE[React SPA]
   API[Cloudflare Worker Hono]
-  Mongo[(MongoDB)]
-  Gemini[Google Gemini]
+  DB[(Postgres (Neon))]
+  Groq[Groq]
   Google[Google OAuth APIs]
   Poll[Pollinations Image API]
   Email[SendGrid or Resend]
 
   User --> FE
   FE -->|HTTPS JSON JWT| API
-  API --> Mongo
-  API --> Gemini
+  API --> DB
+  API --> Groq
   API --> Google
   API --> Poll
   API --> Email
@@ -28,8 +28,8 @@ flowchart LR
 |-------|----------|------|
 | Frontend | `frontend/` | UI, routing, guest chat, OAuth redirect handling |
 | Backend | `backend/` | Auth, chat, RAG, tasks, admin, cron |
-| Database | MongoDB | Users, chat, tasks, documents, vectors, config |
-| AI providers | Gemini / OpenAI / Anthropic | Chat, embeddings, optional routing |
+| Database | Postgres (Neon) | Users, chat, tasks, documents, vectors, config |
+| AI providers | Groq / Workers AI / OpenAI / Anthropic | Chat (Groq), embeddings (Workers AI), optional routing |
 | Integrations | Google APIs | Sign-in + Gmail / Calendar / Tasks |
 
 ## Request flow (authenticated chat)
@@ -37,7 +37,7 @@ flowchart LR
 1. User signs in (email+OTP or Google) → backend issues a **JWT** (7 days).
 2. Frontend stores the token and sends `Authorization: Bearer <token>` on API calls.
 3. `POST /api/chat/message` loads history, optional RAG context, and Google tool tokens.
-4. `geminiService` calls the selected model (default Gemini Flash), may invoke tools, and stores the reply.
+4. `geminiService` calls the selected model (default Groq `openai/gpt-oss-120b`), may invoke tools, and stores the reply.
 5. Messages may be embedded into the vector store for later retrieval.
 
 ## Guest vs authenticated
@@ -52,7 +52,7 @@ flowchart LR
 The Worker uses Express-style routers and a Mongoose-like API on top of Cloudflare-friendly packages:
 
 - `backend/config/expressCompat.js` — Hono ↔ Express-style `req`/`res`
-- `backend/config/dbCompat.js` — MongoDB driver ↔ Mongoose-like models
+- `backend/config/dbCompat.js` — Postgres (Neon) driver ↔ Mongoose-like models
 
 That keeps route/model code familiar while deploying as a Worker.
 
@@ -74,7 +74,7 @@ That keeps route/model code familiar while deploying as a Worker.
 
 All JSON APIs live under `/api/*`. See [API reference](./api.md).
 
-## Data stored in MongoDB
+## Data stored in Postgres (Neon)
 
 | Kind | Examples |
 |------|----------|

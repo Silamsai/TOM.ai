@@ -12,13 +12,12 @@
     "node": ">=16"
   },
   "dependencies": {
-    "@google/generative-ai": "^0.24.1",
     "@modelcontextprotocol/sdk": "^1.29.0",
+    "@neondatabase/serverless": "^1.2.2",
     "axios": "^1.7.2",
     "bcryptjs": "^2.4.3",
     "hono": "^4.4.0",
     "jsonwebtoken": "^9.0.2",
-    "mongodb": "^6.8.0",
     "pdf-parse": "^1.1.1",
     "resend": "^6.12.3"
   },

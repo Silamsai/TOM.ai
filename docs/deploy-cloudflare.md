@@ -6,11 +6,11 @@ Follow these steps to deploy the TOM.ai backend server to Cloudflare:
 1. **Configure Environment Secrets**
    Set the required Cloudflare Workers environments secrets using Wrangler:
    ```bash
-   npx wrangler secret put MONGODB_URI
+   npx wrangler secret put DATABASE_URL
    npx wrangler secret put JWT_SECRET
    npx wrangler secret put GOOGLE_CLIENT_ID
    npx wrangler secret put GOOGLE_CLIENT_SECRET
-   npx wrangler secret put GEMINI_API_KEY
+   npx wrangler secret put GROQ_API_KEY
    npx wrangler secret put ADMIN_PASSWORD
    npx wrangler secret put SENDGRID_API_KEY
    npx wrangler secret put RESEND_API_KEY

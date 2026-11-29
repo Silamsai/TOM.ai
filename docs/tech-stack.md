@@ -24,10 +24,11 @@ What each technology is used for in TOM.ai.
 |------------|-------------------|----------|
 | Cloudflare Workers | via Wrangler 4.x | Serverless API runtime |
 | Hono | 4.x | HTTP framework on Workers |
-| MongoDB Node driver | 6.x | Database access |
+| @neondatabase/serverless | 6.x | Database access |
 | jsonwebtoken | 9.x | User & admin JWTs |
 | bcryptjs | 2.x | Password hashing |
-| `@google/generative-ai` | 0.24.x | Chat, embeddings, prompt enhance |
+| Groq API (OpenAI-compatible) | REST | Chat, tool calling, prompt enhance |
+| Cloudflare Workers AI | `[ai]` binding | RAG embeddings |
 | Axios | 1.x | Google OAuth / OpenAI / Anthropic / SendGrid HTTP |
 | Resend | 6.x | Transactional email (fallback/primary) |
 | pdf-parse | 1.x | Extract text from uploaded PDFs |
@@ -39,10 +40,11 @@ What each technology is used for in TOM.ai.
 
 | Technology | Used for |
 |------------|----------|
-| Google Gemini | Default chat models, tool calling, embeddings (`gemini-embedding-001`, 768-d) |
+| Groq | Default chat models and tool calling |
+| Workers AI | Embeddings (`@cf/baai/bge-base-en-v1.5`, 768-d) |
 | OpenAI API | Optional when model id is `gpt-*` and key is set |
 | Anthropic API | Optional when model id is `claude-*` and key is set |
-| MongoDB vector docs | Store embeddings + chunk text for RAG search |
+| Postgres (JSONB) vector docs | Store embeddings + chunk text for RAG search |
 | Cosine similarity (in-app) | Retrieve relevant chunks for Personal / standard RAG |
 
 ## Auth & Google
@@ -65,6 +67,6 @@ What each technology is used for in TOM.ai.
 ## Why this mix
 
 - **Workers + Hono** — edge deploy, cron, no long-running Node server
-- **MongoDB** — flexible documents for chat, tasks, and embeddings
-- **Gemini-first** — chat + embeddings in one ecosystem; other providers optional via admin keys
+- **Postgres (Neon)** — flexible documents for chat, tasks, and embeddings
+- **Groq + Workers AI** — fast chat on Groq, free embeddings on Cloudflare next to the Worker; other providers optional via admin keys
 - **SPA frontend** — simple Vercel (or any static host) + CORS to Worker URL

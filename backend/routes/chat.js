@@ -21,11 +21,11 @@ router.post('/message', rateLimit({ windowMs: 60_000, max: 30, keyPrefix: 'chat'
       return res.status(400).json({ success: false, message: ERRORS.MESSAGE_REQUIRED });
     }
 
-    // Fetch user info for personalised Claude prompt
-    const user = await User.findById(req.userId).select('name email aiPersona');
+    // Fetch the full user: the AI service needs name/persona plus Google tokens & permissions for tools
+    const user = await User.findById(req.userId);
     if (!user) return res.status(404).json({ success: false, message: ERRORS.NOT_FOUND });
 
-    // Send message to Gemini AI (or selected model)
+    // Send message to the AI (Groq by default, or the selected model)
     let payload = message.trim();
     if (attachments && attachments.length > 0) {
       payload = { text: message.trim(), attachments };
@@ -39,7 +39,7 @@ router.post('/message', rateLimit({ windowMs: 60_000, max: 30, keyPrefix: 'chat'
       claudeResponse: response,
       tokens: { input: usage.input, output: usage.output },
       conversationId: conversationId || null,
-      model: model || 'gemini-2.5-flash',
+      model: model || 'openai/gpt-oss-120b',
       attachments: attachments || [],
     });
 
@@ -73,7 +73,7 @@ router.post('/message', rateLimit({ windowMs: 60_000, max: 30, keyPrefix: 'chat'
       errMsg.toLowerCase().includes('api_key') ||
       errMsg.toLowerCase().includes('api key') ||
       errMsg.toLowerCase().includes('apikey') ||
-      errMsg.toLowerCase().includes('gemini') ||
+      errMsg.toLowerCase().includes('groq') ||
       errMsg.toLowerCase().includes('google')
     ) {
       return res.status(500).json({

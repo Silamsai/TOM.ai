@@ -13,7 +13,7 @@ const vectorDocumentSchema = new mongoose.Schema(
       required: true,
     },
     embedding: {
-      type: [Number], // 768 dimensions for Gemini text-embedding-004
+      type: [Number], // 768 dimensions (Workers AI bge-base-en-v1.5)
       required: true,
     },
     metadata: {

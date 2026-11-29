@@ -70,6 +70,7 @@ router.get('/access', async (req, res, next) => {
           gmail: { enabled: !!user.permissions?.gmail, connected: isServiceConnected('gmail') },
           calendar: { enabled: !!user.permissions?.calendar, connected: isServiceConnected('calendar') },
           tasks: { enabled: !!user.permissions?.tasks, connected: isServiceConnected('tasks') },
+          drive: { enabled: !!user.permissions?.drive, connected: isServiceConnected('drive') },
         },
       },
     });

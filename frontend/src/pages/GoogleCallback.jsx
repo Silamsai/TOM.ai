@@ -119,7 +119,7 @@ const GoogleCallback = () => {
             </h2>
             <p className="auth-subtitle">
               {isConnectFlow
-                ? 'Setting up Gmail, Calendar & Tasks integration. This only takes a moment.'
+                ? 'Setting up Gmail, Calendar, Tasks & Drive integration. This only takes a moment.'
                 : isGmailConnection
                   ? 'Saving your Gmail integration settings. This only takes a moment.'
                   : 'Verifying your Google account. This only takes a moment.'}
@@ -135,7 +135,7 @@ const GoogleCallback = () => {
             </h2>
             <p className="auth-subtitle">
               {isConnectFlow
-                ? 'Gmail, Calendar & Tasks are now available. Redirecting…'
+                ? 'Gmail, Calendar, Tasks & Drive are now available. Redirecting…'
                 : isGmailConnection
                   ? 'Gmail integration configured successfully. Redirecting…'
                   : 'Redirecting you to your assistant…'}

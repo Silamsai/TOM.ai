@@ -32,7 +32,7 @@ const tempOTPSchema = new mongoose.Schema({
   },
 });
 
-// TTL index: MongoDB auto-removes documents once `expiresAt` is reached
+// Expired OTPs are removed by the daily cron (cronJobs.cleanupOldTasks)
 tempOTPSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 const TempOTP = mongoose.model('TempOTP', tempOTPSchema);

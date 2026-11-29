@@ -17,27 +17,27 @@ npx wrangler login
 ### 2. Set secrets
 
 ```bash
-npx wrangler secret put MONGODB_URI
+npx wrangler secret put DATABASE_URL
 npx wrangler secret put JWT_SECRET
 npx wrangler secret put GOOGLE_CLIENT_ID
 npx wrangler secret put GOOGLE_CLIENT_SECRET
-npx wrangler secret put GEMINI_API_KEY
+npx wrangler secret put GROQ_API_KEY
 npx wrangler secret put ADMIN_PASSWORD
-npx wrangler secret put SENDGRID_API_KEY
 npx wrangler secret put RESEND_API_KEY
+npx wrangler secret put RESEND_FROM
 ```
 
 Optional:
 
 ```bash
-npx wrangler secret put RESEND_FROM
+npx wrangler secret put SENDGRID_API_KEY
 npx wrangler secret put OPENAI_API_KEY
 npx wrangler secret put ANTHROPIC_API_KEY
 ```
 
 ### 3. Non-secret vars
 
-`DB_NAME` is already in `wrangler.toml`. Also set (via dashboard or `[vars]`) as needed:
+The Workers AI binding (`[ai] binding = "AI"`) is already in `wrangler.toml`. Also set (via dashboard or `[vars]`) as needed:
 
 - `FRONTEND_URL`
 - `GOOGLE_SIGNIN_REDIRECT_URI`

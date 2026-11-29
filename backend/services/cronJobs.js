@@ -1,6 +1,7 @@
 const Task = require('../models/Task');
 const Reminder = require('../models/Reminder');
 const User = require('../models/User');
+const TempOTP = require('../models/TempOTP');
 const { sendTaskReminderEmail } = require('./emailService');
 
 const escapeHtml = (value) =>
@@ -122,6 +123,16 @@ const cleanupOldTasks = async () => {
     }
   } catch (err) {
     console.error('[Cron] Error cleaning up archived tasks:', err);
+  }
+
+  // Postgres has no TTL indexes: remove expired OTPs and reminders older than 7 days here
+  try {
+    const otpResult = await TempOTP.deleteMany({ expiresAt: { $lt: new Date() } });
+    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const remResult = await Reminder.deleteMany({ scheduledTime: { $lt: weekAgo } });
+    console.log(`[Cron] Removed ${otpResult.deletedCount} expired OTPs and ${remResult.deletedCount} old reminders.`);
+  } catch (err) {
+    console.error('[Cron] Error cleaning up expired OTPs/reminders:', err);
   }
 };
 

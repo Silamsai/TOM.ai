@@ -17,17 +17,14 @@ const getAdminSecret = () => {
 // All known providers catalogue — never changes
 const ALL_PROVIDERS = [
   {
-    id: 'gemini',
-    name: 'Google Gemini',
-    icon: 'sparkles',
-    color: '#38bdf8',
+    id: 'groq',
+    name: 'Groq',
+    icon: 'zap',
+    color: '#f55036',
     models: [
-      { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', shortName: 'Flash 2.5', desc: 'Fast, responsive & multimodal', icon: 'zap' },
-      { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro', shortName: 'Pro 2.5', desc: 'Advanced reasoning & complex coding', icon: 'brain' },
-      { id: 'gemini-1.5-flash', name: 'Gemini 1.5 Flash', shortName: 'Flash 1.5', desc: 'Stable & reliable Gemini 1.5', icon: 'zap' },
-      { id: 'gemini-1.5-pro', name: 'Gemini 1.5 Pro', shortName: 'Pro 1.5', desc: 'Gemini 1.5 Pro power', icon: 'brain' },
-      { id: 'gemini-flash-latest', name: 'Gemini Flash Latest (Working Fallback)', shortName: 'Flash Latest', desc: 'Working stable alias model', icon: 'zap' },
-      { id: 'gemini-pro-latest', name: 'Gemini Pro Latest (Working Fallback)', shortName: 'Pro Latest', desc: 'Working advanced reasoning alias', icon: 'brain' },
+      { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B (Groq)', shortName: 'OSS 120B', desc: 'Smart, fast reasoning & tool use', icon: 'brain' },
+      { id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B (Groq)', shortName: 'OSS 20B', desc: 'Ultra-fast everyday answers', icon: 'zap' },
+      { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Groq)', shortName: 'Qwen 3.8', desc: 'Strong multilingual & coding model', icon: 'sparkles' },
     ],
   },
   {
@@ -63,8 +60,8 @@ const DEFAULT_CONFIG = {
     { id: 'github', name: 'GitHub', desc: 'Access repos & issues', icon: '', apiKey: '', connectionString: 'https://api.github.com' },
   ],
   ai: {
-    provider: 'gemini',
-    model: 'gemini-2.5-flash',
+    provider: 'groq',
+    model: 'openai/gpt-oss-120b',
     // apiKeys: { providerId: 'actual-key' } — only providers with a key here are active
     apiKeys: {},
     icons: {},
@@ -96,8 +93,8 @@ const readConfig = async () => {
         modified = true;
       }
 
-      if (!aiMerged.apiKeys.gemini && process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here' && process.env.GEMINI_API_KEY !== 'your_gemini_api_key_starting_with_AIza') {
-        aiMerged.apiKeys.gemini = process.env.GEMINI_API_KEY;
+      if (!aiMerged.apiKeys.groq && process.env.GROQ_API_KEY) {
+        aiMerged.apiKeys.groq = process.env.GROQ_API_KEY;
         modified = true;
       }
 
@@ -121,8 +118,8 @@ const readConfig = async () => {
   }
 
   let aiMerged = { ...DEFAULT_CONFIG.ai };
-  if (process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here' && process.env.GEMINI_API_KEY !== 'your_gemini_api_key_starting_with_AIza') {
-    aiMerged.apiKeys = { gemini: process.env.GEMINI_API_KEY };
+  if (process.env.GROQ_API_KEY) {
+    aiMerged.apiKeys = { groq: process.env.GROQ_API_KEY };
   }
   configCache = { ...DEFAULT_CONFIG, ai: aiMerged };
 
@@ -151,7 +148,7 @@ const writeConfig = async (cfg) => {
 
 const applyApiKeysToEnv = (ai) => {
   const keys = ai.apiKeys || {};
-  if (keys.gemini && !process.env.GEMINI_API_KEY) process.env.GEMINI_API_KEY = keys.gemini;
+  if (keys.groq && !process.env.GROQ_API_KEY) process.env.GROQ_API_KEY = keys.groq;
   if (keys.openai && !process.env.OPENAI_API_KEY) process.env.OPENAI_API_KEY = keys.openai;
   if (keys.anthropic && !process.env.ANTHROPIC_API_KEY) process.env.ANTHROPIC_API_KEY = keys.anthropic;
 };
@@ -348,9 +345,9 @@ router.delete('/ai/keys/:providerId', async (req, res) => {
   // If the active provider was removed, fall back to the first provider that still has a key
   if (cfg.ai.provider === providerId) {
     const remaining = Object.keys(cfg.ai.apiKeys || {});
-    cfg.ai.provider = remaining[0] || 'gemini';
+    cfg.ai.provider = remaining[0] || 'groq';
     const fallbackProvider = ALL_PROVIDERS.find(p => p.id === cfg.ai.provider);
-    cfg.ai.model = fallbackProvider?.models[0]?.id || 'gemini-2.5-flash';
+    cfg.ai.model = fallbackProvider?.models[0]?.id || 'openai/gpt-oss-120b';
   }
   await writeConfig(cfg);
 

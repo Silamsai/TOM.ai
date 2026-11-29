@@ -6,7 +6,7 @@ Business logic lives under `backend/services/`. Routes call these modules.
 
 **Role:** Core AI orchestration for authenticated chat.
 
-- Selects provider by model id (Gemini default; `gpt-*` → OpenAI; `claude-*` → Anthropic)
+- Selects provider by model id (Groq default; `gpt-*` → OpenAI; `claude-*` → Anthropic)
 - Builds system prompts and conversation history
 - Attaches **Google tools** when the user has connected Gmail / Calendar / Tasks
 - Injects **RAG context** for personal or standard modes
@@ -21,7 +21,7 @@ Business logic lives under `backend/services/`. Routes call these modules.
 
 - Parse uploads (PDF via `pdf-parse`, plain text/markdown)
 - Chunk text (~2000 chars, 200 overlap)
-- Embed with Gemini (`gemini-embedding-001`, 768 dimensions)
+- Embed with Workers AI (Workers AI `@cf/baai/bge-base-en-v1.5`, 768 dimensions)
 - Store / delete `PersonalDocument` + `VectorDocument` rows
 - Cosine similarity search for chat context
 - Also indexes chat messages / other content helpers used by the product
@@ -67,8 +67,8 @@ Wired from `server.js` `scheduled` event + `wrangler.toml` crons.
 
 | File | Role |
 |------|------|
-| `config/database.js` | Connect to MongoDB |
-| `config/dbCompat.js` | Mongoose-like API over native driver |
+| `config/database.js` | Connect to Postgres (Neon) |
+| `config/dbCompat.js` | Mongoose-like API over Postgres JSONB tables (Neon serverless driver) |
 | `config/expressCompat.js` | Express-style routers on Hono (incl. multipart → `req.file`) |
 | `config/constants.js` | OTP validity, JWT expiry, etc. |
 | `middleware/auth.js` | Verify user JWT; reject admin tokens on user routes |

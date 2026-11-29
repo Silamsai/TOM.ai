@@ -18,11 +18,11 @@ flowchart LR
   Upload[Upload multipart file]
   Parse[Parse PDF or text]
   Chunk[Chunk 2000 / overlap 200]
-  Embed[Gemini embeddings 768-d]
+  Embed[Workers AI embeddings 768-d]
   Store[(PersonalDocument + VectorDocument)]
   Query[Chat in personal mode]
   Search[Cosine search user chunks]
-  Answer[Gemini answer with context]
+  Answer[Groq answer with context]
 
   Upload --> Parse --> Chunk --> Embed --> Store
   Query --> Search --> Answer
@@ -68,6 +68,6 @@ flowchart LR
 
 ## Operational notes
 
-- Embedding loops include delays to respect Gemini free-tier RPM limits.
+- Chunks are embedded in batches of 20 per Workers AI call.
 - Large PDFs mean more chunks → longer indexing time and more embedding calls.
 - Deleting a document removes its vectors as well.

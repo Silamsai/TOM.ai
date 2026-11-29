@@ -1,11 +1,12 @@
 /**
- * geminiService.js
- * Google Gemini AI — using official @google/generative-ai SDK
- * FREE tier: 15 requests/min, 1 million tokens/day
- * Get API key: https://aistudio.google.com/app/apikey
+ * geminiService.js (name kept for import compatibility)
+ * Chat orchestration on Groq (OpenAI-compatible API, tool calling).
+ * Get an API key: https://console.groq.com/keys  -> GROQ_API_KEY
+ * Optional: OPENAI_API_KEY (gpt-* models), ANTHROPIC_API_KEY (claude-* models)
  */
 
-const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { groqChat, isGroqModel, DEFAULT_GROQ_MODEL, FALLBACK_GROQ_MODELS } = require('./aiClient');
+const { getConnectorTools } = require('./connectors');
 const ChatHistory = require('../models/ChatHistory');
 const Task = require('../models/Task');
 const { searchPersonalDocuments } = require('./ragService');
@@ -14,12 +15,6 @@ const fs = require('node:fs');
 const axios = require('axios');
 const User = require('../models/User');
 const emailService = require('./emailService');
-
-// ---- MCP Setup ----------------------------------------------------
-const mcpServerPath = '';
-let mcpClientInstance = null;
-let mcpTools = [];
-let hasAttemptedMCPConnection = false;
 
 // ---- Google API & Scope Integration Tools ------------------------
 const gmailToolDeclaration = {
@@ -136,6 +131,31 @@ const tasksCreateDeclaration = {
   }
 };
 
+const driveSearchDeclaration = {
+  name: 'search_google_drive',
+  description: "Search the user's Google Drive files by name or content. Returns file ids, names, types and links.",
+  parameters: {
+    type: 'OBJECT',
+    properties: {
+      query: { type: 'STRING', description: 'Words to look for in file names or contents. Empty lists recent files.' },
+      maxResults: { type: 'INTEGER', description: 'Maximum number of files (default 10, max 20).' }
+    },
+    required: []
+  }
+};
+
+const driveReadDeclaration = {
+  name: 'read_google_drive_file',
+  description: 'Read the text content of a Google Drive file (Docs, Sheets, Slides, text files) by its file id.',
+  parameters: {
+    type: 'OBJECT',
+    properties: {
+      fileId: { type: 'STRING', description: 'The Drive file id (from search_google_drive).' }
+    },
+    required: ['fileId']
+  }
+};
+
 const hasServiceAccess = (user, service) => {
   if (!user) return false;
   return !!(user.permissions?.[service] && (user.tokens?.[service] || user.googleToken));
@@ -162,7 +182,7 @@ const refreshGoogleToken = async (user) => {
   if (dbUser) {
     dbUser.googleToken = newToken;
     if (dbUser.tokens) {
-      for (const service of ['gmail', 'calendar', 'tasks']) {
+      for (const service of ['gmail', 'calendar', 'tasks', 'drive']) {
         if (dbUser.permissions?.[service]) {
           dbUser.tokens[service] = newToken;
         }
@@ -173,7 +193,7 @@ const refreshGoogleToken = async (user) => {
 
   user.googleToken = newToken;
   user.tokens = user.tokens || {};
-  for (const service of ['gmail', 'calendar', 'tasks']) {
+  for (const service of ['gmail', 'calendar', 'tasks', 'drive']) {
     if (user.permissions?.[service]) {
       user.tokens[service] = newToken;
     }
@@ -334,6 +354,46 @@ const listGoogleTasksHelper = async (user, maxResults = 10) => {
   }));
 };
 
+const DRIVE_API = 'https://www.googleapis.com/drive/v3/files';
+
+const searchDriveHelper = async (user, query = '', maxResults = 10) => {
+  const safe = String(query || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const q = safe ? `(name contains '${safe}' or fullText contains '${safe}') and trashed = false` : 'trashed = false';
+  const data = await makeGoogleRequestWithRetry(user, DRIVE_API, {
+    q,
+    pageSize: maxResults,
+    orderBy: safe ? undefined : 'modifiedTime desc',
+    fields: 'files(id,name,mimeType,modifiedTime,webViewLink,owners(displayName))',
+  }, 'drive');
+  return (data.files || []).map((f) => ({
+    id: f.id,
+    name: f.name,
+    type: f.mimeType,
+    modified: f.modifiedTime,
+    owner: f.owners?.[0]?.displayName,
+    link: f.webViewLink,
+  }));
+};
+
+const readDriveFileHelper = async (user, fileId) => {
+  const meta = await makeGoogleRequestWithRetry(user, `${DRIVE_API}/${encodeURIComponent(fileId)}`, { fields: 'id,name,mimeType,webViewLink,size' }, 'drive');
+  const exportTypes = {
+    'application/vnd.google-apps.document': 'text/plain',
+    'application/vnd.google-apps.spreadsheet': 'text/csv',
+    'application/vnd.google-apps.presentation': 'text/plain',
+  };
+  let content;
+  if (exportTypes[meta.mimeType]) {
+    content = await makeGoogleRequestWithRetry(user, `${DRIVE_API}/${encodeURIComponent(fileId)}/export`, { mimeType: exportTypes[meta.mimeType] }, 'drive');
+  } else if (/^text\/|json|xml|csv|markdown/.test(meta.mimeType || '')) {
+    content = await makeGoogleRequestWithRetry(user, `${DRIVE_API}/${encodeURIComponent(fileId)}`, { alt: 'media' }, 'drive');
+  } else {
+    return { name: meta.name, type: meta.mimeType, link: meta.webViewLink, note: 'This file type cannot be read as text (e.g. PDF, image). Share the link instead.' };
+  }
+  const text = typeof content === 'string' ? content : JSON.stringify(content);
+  return { name: meta.name, type: meta.mimeType, link: meta.webViewLink, content: text.length > 12000 ? `${text.slice(0, 12000)}\n…[truncated]` : text };
+};
+
 const createGoogleTaskHelper = async (user, title, notes = '') => {
   const url = 'https://tasks.googleapis.com/v1/lists/@default/tasks';
   const accessToken = getServiceAccessToken(user, 'tasks');
@@ -356,45 +416,28 @@ const createGoogleTaskHelper = async (user, title, notes = '') => {
   }
 };
 
-async function getMCPClient() {
-  console.log('[MCP] Local Stdio MCP is disabled in Cloudflare Workers serverless environment.');
-  return null;
-}
-
-const mcpToGeminiType = (type) => {
-  const map = {
-    'string': 'STRING',
-    'number': 'NUMBER',
-    'integer': 'INTEGER',
-    'boolean': 'BOOLEAN',
-    'object': 'OBJECT',
-    'array': 'ARRAY',
-  };
-  return map[type] || 'STRING';
+/** Converts a Gemini-style declaration (OBJECT/STRING types) into an OpenAI/Groq tool. */
+const lowerTypes = (schema) => {
+  if (!schema || typeof schema !== 'object') return schema;
+  const out = Array.isArray(schema) ? [] : {};
+  for (const [k, v] of Object.entries(schema)) {
+    if (k === 'type' && typeof v === 'string') out[k] = v.toLowerCase();
+    else if (k === 'required' && Array.isArray(v)) out[k] = v;
+    else out[k] = (v && typeof v === 'object') ? lowerTypes(v) : v;
+  }
+  return out;
 };
 
-const mapMCPToolToGemini = (tool) => {
-  return {
-    name: tool.name,
-    description: tool.description,
-    parameters: {
-      type: 'OBJECT',
-      properties: Object.entries(tool.inputSchema?.properties || {}).reduce((acc, [key, val]) => {
-        acc[key] = {
-          type: mcpToGeminiType(val.type),
-          description: val.description || '',
-        };
-        return acc;
-      }, {}),
-      required: tool.inputSchema?.required || [],
-    }
-  };
-};
+const toGroqTool = (decl) => ({
+  type: 'function',
+  function: {
+    name: decl.name,
+    description: decl.description,
+    parameters: lowerTypes(decl.parameters || { type: 'OBJECT', properties: {} }),
+  },
+});
 
-/**
- * Sends a user message to Gemini and returns the AI response.
- * Drop-in replacement for claudeService.sendMessage()
- */
+/** Calls OpenAI directly (only for gpt-* models when OPENAI_API_KEY is set). */
 const callOpenAI = async (model, userMessage, history, systemPrompt) => {
   const apiKey = process.env.OPENAI_API_KEY;
 
@@ -566,11 +609,10 @@ const processTaskCreation = async (userId, responseText, user) => {
 };
 
 /**
- * Sends a user message to Gemini and returns the AI response.
- * Drop-in replacement for claudeService.sendMessage()
+ * Sends a user message to the AI (Groq by default) and returns the response.
  */
-const sendMessage = async (userId, userMessage, user, selectedModel = 'gemini-2.5-flash', mode = 'standard') => {
-  // Fetch recent chat history from MongoDB for context memory
+const sendMessage = async (userId, userMessage, user, selectedModel = DEFAULT_GROQ_MODEL, mode = 'standard') => {
+  // Fetch recent chat history from the database for context memory
   let formattedHistory = [];
   let rawHistory = [];
   try {
@@ -583,23 +625,17 @@ const sendMessage = async (userId, userMessage, user, selectedModel = 'gemini-2.
     const chronologicalHistory = rawHistory.reverse();
 
     formattedHistory = chronologicalHistory.map(h => [
-      { role: 'user', parts: [{ text: h.userMessage || '' }] },
-      { role: 'model', parts: [{ text: h.claudeResponse || '' }] }
+      { role: 'user', content: h.userMessage || '' },
+      { role: 'assistant', content: h.claudeResponse || '' }
     ]).flat();
   } catch (error) {
-    console.error('[Gemini] Failed to fetch chat history context:', error.message);
+    console.error('[Chat] Failed to fetch chat history context:', error.message);
   }
 
-  // Models available for this API key
-  let models = [];
-  if (selectedModel && (selectedModel.startsWith('gemini-') || selectedModel === 'gemini-pro')) {
-    models.push(selectedModel);
-  }
-  // Standard fallback models
-  if (!models.includes('gemini-2.5-flash')) models.push('gemini-2.5-flash');
-  if (!models.includes('gemini-1.5-flash')) models.push('gemini-1.5-flash');
-  if (!models.includes('gemini-flash-latest')) models.push('gemini-flash-latest');
-  if (!models.includes('gemini-pro-latest')) models.push('gemini-pro-latest');
+  // Groq models to try, in order (selected model first)
+  const models = [];
+  if (isGroqModel(selectedModel)) models.push(selectedModel);
+  for (const m of FALLBACK_GROQ_MODELS) if (!models.includes(m)) models.push(m);
 
   // Retrieve relevant personal context (RAG)
   const userText = typeof userMessage === 'object' && userMessage.text ? userMessage.text : String(userMessage);
@@ -631,9 +667,7 @@ const sendMessage = async (userId, userMessage, user, selectedModel = 'gemini-2.
   }
 
   let simulationGuideline = '';
-  if (selectedModel === 'gemini-3.5-flash') {
-    simulationGuideline = `\n- **AI Assistant Model (Gemini 3.5 Flash - Simulated)**: Respond in a prompt, cutting-edge, extremely intelligent, fast, and helpful tone. Maintain the persona of the latest generation of Gemini models.`;
-  } else if (selectedModel === 'gpt-4o') {
+  if (selectedModel === 'gpt-4o') {
     simulationGuideline = `\n- **AI Assistant Model (GPT-4o - Simulated)**: Emulate OpenAI's assistant style: highly structured, very detailed, organized with clear headings and markdown tables where applicable, friendly but professional, and highly capable in coding.`;
   } else if (selectedModel === 'gpt-4o-mini') {
     simulationGuideline = `\n- **AI Assistant Model (GPT-4o mini - Simulated)**: Emulate a fast, lightweight, and conversational assistant that provides concise, crisp, and direct answers without unnecessary fluff.`;
@@ -667,6 +701,18 @@ const sendMessage = async (userId, userMessage, user, selectedModel = 'gemini-2.
   * Make sure the JSON inside the XML tag is valid JSON.
   * If the user doesn't specify details, ask them nicely: "To create the task, please tell me: 1. Task Name, 2. Due Date, 3. Priority, 4. Reminder (optional)."`;
 
+  // Which apps the user has connected (drives both the prompt and the tool list)
+  const connectedApps = [];
+  if (hasServiceAccess(user, 'gmail')) connectedApps.push('Gmail');
+  if (hasServiceAccess(user, 'calendar')) connectedApps.push('Google Calendar');
+  if (hasServiceAccess(user, 'tasks')) connectedApps.push('Google Tasks');
+  if (hasServiceAccess(user, 'drive')) connectedApps.push('Google Drive');
+  const connectorTools = mode === 'personal' ? [] : getConnectorTools(user);
+  for (const t of connectorTools) if (!connectedApps.includes(t.connectorName)) connectedApps.push(t.connectorName);
+  const connectedAppsLine = connectedApps.length
+    ? `The user has connected these apps: ${connectedApps.join(', ')}. When a question is about their data in one of these apps, CALL THE MATCHING TOOLS to look it up (read-only) instead of guessing, then answer from the results and mention which app the answer came from. Only use the tools needed for the question.`
+    : 'The user has not connected any apps yet. If they ask about their email, calendar, files, GitHub, Notion or Slack, tell them to connect it from the Connect button first.';
+
   const systemPrompt = mode === 'personal'
     ? `You are TOM.AI Personal, an advanced Retrieval-Augmented Generation (RAG) AI assistant for ${user?.name || 'the user'}.${simulationGuideline}${taskInstructions}
 
@@ -683,7 +729,7 @@ Current date/time: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkat
     : `You are TOM.AI, a smart, friendly, empathetic, and highly capable personal AI assistant for ${user?.name || 'the user'}.${simulationGuideline}${taskInstructions}
 
 You help with anything: general knowledge, science, history, math, coding, writing, task planning, and everyday questions.
-You ALSO have access to the user's Gmail via tools. If the user asks to read, search, or check their emails, USE THE TOOLS PROVIDED.
+${connectedAppsLine}
 
 CRITICAL INSTRUCTION: If the user asks you to GENERATE AN IMAGE, you MUST reply with a markdown image tag pointing to Pollinations AI:
 ![Generated Image](https://image.pollinations.ai/prompt/{url_encoded_detailed_description}?width=1024&height=1024&nologo=true)
@@ -713,7 +759,7 @@ Current date/time: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkat
       res.response = processed.cleanText;
       return res;
     } catch (openaiErr) {
-      console.error('[OpenAI] Failed, falling back to Gemini simulation. Error:', openaiErr.message);
+      console.error('[OpenAI] Failed, falling back to Groq. Error:', openaiErr.message);
     }
   }
 
@@ -726,242 +772,151 @@ Current date/time: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkat
       res.response = processed.cleanText;
       return res;
     } catch (anthropicErr) {
-      console.error('[Anthropic] Failed, falling back to Gemini simulation. Error:', anthropicErr.message);
+      console.error('[Anthropic] Failed, falling back to Groq. Error:', anthropicErr.message);
     }
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-
-  if (!apiKey || apiKey === 'your_gemini_api_key_here' || apiKey === 'your_gemini_api_key_starting_with_AIza') {
-    throw new Error('GEMINI_API_KEY is not configured in the Admin Panel or .env');
+  if (!process.env.GROQ_API_KEY) {
+    throw new Error('GROQ_API_KEY is not configured in the Admin Panel or .dev.vars');
   }
 
-  const genAI = new GoogleGenerativeAI(apiKey);
+  // Tools available to this user
+  const toolDecls = [];
+  if (hasServiceAccess(user, 'gmail')) toolDecls.push(gmailToolDeclaration, getEmailDetailDeclaration);
+  if (hasServiceAccess(user, 'calendar')) toolDecls.push(calendarListDeclaration, calendarCreateDeclaration);
+  if (hasServiceAccess(user, 'tasks')) toolDecls.push(tasksListDeclaration, tasksCreateDeclaration);
+  if (hasServiceAccess(user, 'drive')) toolDecls.push(driveSearchDeclaration, driveReadDeclaration);
+  const tools = toolDecls.map(toGroqTool).concat(connectorTools.map((t) => t.groqTool));
+  const connectorRunners = Object.fromEntries(connectorTools.map((t) => [t.name, t.run]));
 
-  // Initialize MCP tools if not already done
-  await getMCPClient();
-  const geminiTools = mcpTools.map(mapMCPToolToGemini);
+  // Build the user turn. The Groq models used here are text-only, so text files are
+  // inlined and other attachments are described.
+  let userTurn = userText;
+  if (typeof userMessage === 'object' && Array.isArray(userMessage.attachments) && userMessage.attachments.length > 0) {
+    const notes = userMessage.attachments.map((att) => {
+      const mime = att?.inlineData?.mimeType || att?.mimeType || 'file';
+      if (/^text\/|json|markdown/.test(mime) && att?.inlineData?.data) {
+        try {
+          const txt = Buffer.from(att.inlineData.data, 'base64').toString('utf-8').slice(0, 8000);
+          return `[Attached ${att.name || 'file'} (${mime})]:\n${txt}`;
+        } catch { /* fall through */ }
+      }
+      return `[The user attached a ${mime} file${att.name ? ` named "${att.name}"` : ''}. You cannot view images or binary files directly; say so briefly if it matters.]`;
+    });
+    userTurn = `${userText}\n\n${notes.join('\n\n')}`;
+  }
 
-  if (hasServiceAccess(user, 'gmail')) {
-    geminiTools.push(gmailToolDeclaration, getEmailDetailDeclaration);
-  }
-  if (hasServiceAccess(user, 'calendar')) {
-    geminiTools.push(calendarListDeclaration, calendarCreateDeclaration);
-  }
-  if (hasServiceAccess(user, 'tasks')) {
-    geminiTools.push(tasksListDeclaration, tasksCreateDeclaration);
-  }
+  const runTool = async (name, args) => {
+    switch (name) {
+      case 'search_gmail_emails':
+        if (!hasServiceAccess(user, 'gmail')) return { error: 'Gmail is not connected. Please connect Gmail in the sidebar.' };
+        return { emails: await getGmailEmailsHelper(user, args.query || '', Math.min(args.maxResults || 5, 10)) };
+      case 'get_gmail_email_details':
+        if (!hasServiceAccess(user, 'gmail')) return { error: 'Gmail is not connected. Please connect Gmail in the sidebar.' };
+        return { details: await getGmailEmailDetailHelper(user, args.messageId) };
+      case 'list_calendar_events':
+        if (!hasServiceAccess(user, 'calendar')) return { error: 'Google Calendar is not connected. Please connect Google in the sidebar.' };
+        return { events: await listCalendarEventsHelper(user, args.timeMin || '', Math.min(args.maxResults || 5, 15)) };
+      case 'create_calendar_event':
+        if (!hasServiceAccess(user, 'calendar')) return { error: 'Google Calendar is not connected. Please connect Google in the sidebar.' };
+        return { event: await createCalendarEventHelper(user, args.summary, args.description, args.startTime, args.endTime) };
+      case 'list_google_tasks':
+        if (!hasServiceAccess(user, 'tasks')) return { error: 'Google Tasks is not connected. Please connect Google in the sidebar.' };
+        return { tasks: await listGoogleTasksHelper(user, Math.min(args.maxResults || 10, 20)) };
+      case 'create_google_task':
+        if (!hasServiceAccess(user, 'tasks')) return { error: 'Google Tasks is not connected. Please connect Google in the sidebar.' };
+        return { task: await createGoogleTaskHelper(user, args.title, args.notes) };
+      case 'search_google_drive':
+        if (!hasServiceAccess(user, 'drive')) return { error: 'Google Drive is not connected. Please connect it from the Connect menu.' };
+        return { files: await searchDriveHelper(user, args.query || '', Math.min(args.maxResults || 10, 20)) };
+      case 'read_google_drive_file':
+        if (!hasServiceAccess(user, 'drive')) return { error: 'Google Drive is not connected. Please connect it from the Connect menu.' };
+        return await readDriveFileHelper(user, args.fileId);
+      default:
+        if (connectorRunners[name]) return await connectorRunners[name](args);
+        return { error: `Unknown tool: ${name}` };
+    }
+  };
 
   let lastError;
+  const isAuthError = (e) => e && (e.status === 401 || e.status === 403);
 
   for (const modelName of models) {
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        const modelConfig = {
-          model: modelName,
-          systemInstruction: systemPrompt,
-        };
+        const messages = [
+          { role: 'system', content: systemPrompt },
+          ...formattedHistory,
+          { role: 'user', content: userTurn },
+        ];
+        const usage = { input: 0, output: 0 };
 
-        if (geminiTools.length > 0) {
-          modelConfig.tools = [{ functionDeclarations: geminiTools }];
-        }
+        let data = await groqChat({ model: modelName, messages, tools, max_tokens: 4096 });
+        usage.input += data.usage?.prompt_tokens || 0;
+        usage.output += data.usage?.completion_tokens || 0;
+        let msg = data.choices?.[0]?.message || {};
 
-        const model = genAI.getGenerativeModel(modelConfig);
-
-        // Start chat session with recent conversation history
-        const chat = model.startChat({
-          history: formattedHistory
-        });
-
-        let contentParts = [];
-        if (typeof userMessage === 'object') {
-          const text = userMessage.text || '';
-          if (userMessage.attachments && userMessage.attachments.length > 0) {
-            // Map attachments to strictly conform to Gemini SDK Part type
-            const cleanAttachments = userMessage.attachments.map(att => ({
-              inlineData: {
-                data: att.inlineData.data,
-                mimeType: att.inlineData.mimeType
-              }
-            }));
-            contentParts = text ? [text, ...cleanAttachments] : cleanAttachments;
-          } else {
-            contentParts = text;
-          }
-        } else {
-          contentParts = String(userMessage);
-        }
-
-        let result = await chat.sendMessage(contentParts);
-
-        let functionCalls = result.response.functionCalls && typeof result.response.functionCalls === 'function'
-          ? result.response.functionCalls()
-          : result.response.functionCalls;
-
+        // Handle tool calls (up to 5 rounds)
         let loopCount = 0;
-
-        // Handle tool calls recursively (up to 5 depths)
-        while (functionCalls && functionCalls.length > 0 && loopCount < 5) {
+        while (Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0 && loopCount < 5) {
           loopCount++;
-          const functionResponses = [];
+          messages.push({ role: 'assistant', content: msg.content || '', tool_calls: msg.tool_calls });
 
-          for (const call of functionCalls) {
-            console.log(`[Gemini] 🛠️ Calling MCP Tool: ${call.name} with args:`, call.args);
-
+          for (const call of msg.tool_calls) {
+            const name = call.function?.name;
+            let args = {};
+            try { args = JSON.parse(call.function?.arguments || '{}') || {}; } catch { args = {}; }
+            console.log(`[Groq] Tool call: ${name}`, args);
+            let result;
             try {
-              let responseObj;
-
-              if (call.name === 'search_gmail_emails') {
-                if (!hasServiceAccess(user, 'gmail')) {
-                  responseObj = { error: 'Gmail is not connected. Please connect Gmail in the sidebar.' };
-                } else {
-                  const query = call.args.query || '';
-                  const max = Math.min(call.args.maxResults || 5, 10);
-                  const emails = await getGmailEmailsHelper(user, query, max);
-                  responseObj = { emails };
-                }
-              }
-              else if (call.name === 'get_gmail_email_details') {
-                if (!hasServiceAccess(user, 'gmail')) {
-                  responseObj = { error: 'Gmail is not connected. Please connect Gmail in the sidebar.' };
-                } else {
-                  const details = await getGmailEmailDetailHelper(user, call.args.messageId);
-                  responseObj = { details };
-                }
-              }
-              else if (call.name === 'list_calendar_events') {
-                if (!hasServiceAccess(user, 'calendar')) {
-                  responseObj = { error: 'Google Calendar is not connected. Please connect Google in the sidebar.' };
-                } else {
-                  const timeMin = call.args.timeMin || '';
-                  const max = Math.min(call.args.maxResults || 5, 15);
-                  const events = await listCalendarEventsHelper(user, timeMin, max);
-                  responseObj = { events };
-                }
-              }
-              else if (call.name === 'create_calendar_event') {
-                if (!hasServiceAccess(user, 'calendar')) {
-                  responseObj = { error: 'Google Calendar is not connected. Please connect Google in the sidebar.' };
-                } else {
-                  const { summary, description, startTime, endTime } = call.args;
-                  const event = await createCalendarEventHelper(user, summary, description, startTime, endTime);
-                  responseObj = { event };
-                }
-              }
-              else if (call.name === 'list_google_tasks') {
-                if (!hasServiceAccess(user, 'tasks')) {
-                  responseObj = { error: 'Google Tasks is not connected. Please connect Google in the sidebar.' };
-                } else {
-                  const max = Math.min(call.args.maxResults || 10, 20);
-                  const tasks = await listGoogleTasksHelper(user, max);
-                  responseObj = { tasks };
-                }
-              }
-              else if (call.name === 'create_google_task') {
-                if (!hasServiceAccess(user, 'tasks')) {
-                  responseObj = { error: 'Google Tasks is not connected. Please connect Google in the sidebar.' };
-                } else {
-                  const { title, notes } = call.args;
-                  const task = await createGoogleTaskHelper(user, title, notes);
-                  responseObj = { task };
-                }
-              }
-              else {
-                // fall back to stdio MCP client
-                if (!mcpClientInstance) throw new Error("MCP Client not connected");
-
-                const mcpResponse = await mcpClientInstance.callTool({
-                  name: call.name,
-                  arguments: call.args
-                });
-
-                if (mcpResponse.isError) {
-                  responseObj = { error: mcpResponse.content[0].text };
-                } else {
-                  try {
-                    responseObj = JSON.parse(mcpResponse.content[0].text);
-                  } catch (e) {
-                    responseObj = { result: mcpResponse.content[0].text };
-                  }
-                }
-              }
-
-              functionResponses.push({
-                functionResponse: {
-                  name: call.name,
-                  response: responseObj
-                }
-              });
+              result = await runTool(name, args);
             } catch (err) {
-              console.error(`[Gemini] Tool error for ${call.name}:`, err.message);
-              functionResponses.push({
-                functionResponse: {
-                  name: call.name,
-                  response: { error: err.message }
-                }
-              });
+              console.error(`[Groq] Tool error for ${name}:`, err.message);
+              result = { error: err.message };
             }
+            messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result).slice(0, 20000) });
           }
 
-          // Send tool results back to Gemini
-          result = await chat.sendMessage(functionResponses);
-          functionCalls = result.response.functionCalls && typeof result.response.functionCalls === 'function'
-            ? result.response.functionCalls()
-            : result.response.functionCalls;
+          data = await groqChat({ model: modelName, messages, tools, max_tokens: 4096 });
+          usage.input += data.usage?.prompt_tokens || 0;
+          usage.output += data.usage?.completion_tokens || 0;
+          msg = data.choices?.[0]?.message || {};
         }
 
-        let text = "";
-        try {
-          text = result.response.text();
-        } catch (e) { }
-
-        if (!text || text.trim() === '') {
+        let text = (msg.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+        if (!text) {
           text = "I checked your request but didn't have a verbal response. (Action completed)";
         }
 
         const processed = await processTaskCreation(userId, text, user);
         text = processed.cleanText;
 
-        const usage = result.response.usageMetadata || {};
-
-        console.log(`[Gemini] ✅ Model: ${modelName}, Tokens in: ${usage.promptTokenCount || 0}, out: ${usage.candidatesTokenCount || 0}`);
-
-        return {
-          response: text,
-          usage: {
-            input: usage.promptTokenCount || 0,
-            output: usage.candidatesTokenCount || 0,
-          },
-        };
+        console.log(`[Groq] Model: ${modelName}, Tokens in: ${usage.input}, out: ${usage.output}`);
+        return { response: text, usage };
       } catch (error) {
         lastError = error;
-        const msg = error.message || '';
-        console.error(`[Gemini] ❌ Model ${modelName} attempt ${attempt}:`, msg.substring(0, 120));
-        console.error(`[Gemini] FULL ERROR DETAILS:`, JSON.stringify(error, null, 2));
+        console.error(`[Groq] Model ${modelName} attempt ${attempt}:`, (error.message || '').substring(0, 200));
 
-        // If quota exceeded, try next model immediately
-        if (msg.includes('quota') || msg.includes('RESOURCE_EXHAUSTED')) break;
+        // Bad key, rate limit, unknown model or bad request: don't retry this model
+        if (isAuthError(error) || [400, 404, 429].includes(error.status)) break;
 
-        // Wait before retry
         if (attempt < 2) await new Promise((r) => setTimeout(r, 1500));
       }
     }
+    if (isAuthError(lastError)) break;
   }
 
-  // All models failed — use local fallback
-  console.warn('[Gemini] All models failed, using local fallback. Error:', lastError?.message?.substring(0, 100));
+  console.warn('[Groq] All models failed, using local fallback. Error:', lastError?.message?.substring(0, 150));
 
-  const lastErrorMsg = lastError?.message || '';
-  if (lastErrorMsg.includes('leaked') || lastErrorMsg.includes('API_KEY_INVALID') || lastErrorMsg.includes('API key not valid') || lastErrorMsg.includes('key was reported as leaked') || lastErrorMsg.includes('PERMISSION_DENIED')) {
+  if (isAuthError(lastError)) {
     return {
-      response: `⚠️ **AI Connection Error**: The Gemini API key is invalid or has expired. Please go to the **Admin Panel → AI Configuration** and update the Gemini API key with a valid one from [Google AI Studio](https://aistudio.google.com/app/apikey). Valid keys start with \`AIza...\``,
+      response: `⚠️ **AI Connection Error**: The Groq API key is invalid or has expired. Please update \`GROQ_API_KEY\` (or the key in **Admin Panel → AI Configuration**) with a valid key from [console.groq.com/keys](https://console.groq.com/keys).`,
       usage: { input: 0, output: 0 },
     };
   }
 
-  const textMsg = typeof userMessage === 'object' ? (userMessage.text || '') : String(userMessage);
   return {
-    response: localFallback(textMsg),
+    response: localFallback(userText),
     usage: { input: 0, output: 0 },
   };
 };
@@ -983,7 +938,7 @@ const localFallback = (userMessage) => {
 };
 
 /**
- * Parses Gemini response for task/reminder intents.
+ * Parses the AI response for task/reminder intents.
  */
 const parseGeminiResponse = (responseText) => {
   const lower = responseText.toLowerCase();

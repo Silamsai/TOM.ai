@@ -1,11 +1,13 @@
 name = "tom-ai-backend"
-account_id = "4bb225ae1650bffb5438f789b2a9dbdf"
 main = "server.js"
 compatibility_date = "2026-07-01"
 compatibility_flags = [ "nodejs_compat" ]
 
-[vars]
-DB_NAME = "tom-ai-db"
+# Cloudflare Workers AI — used for RAG embeddings (@cf/baai/bge-base-en-v1.5).
+# The code reads it as env.AI. No API key needed; `npx wrangler login` is enough.
+[ai]
+binding = "AI"
+remote = true
 
 [triggers]
 crons = ["* * * * *", "0 0 * * *"]

@@ -74,7 +74,7 @@ const PrivacyPolicy = () => (
         <h2>3. AI processing</h2>
         <p>
           To generate replies and embeddings, your prompts and relevant retrieved context may be
-          sent to AI providers we configure (for example Google Gemini, and optionally other
+          sent to AI providers we configure (for example Groq and Cloudflare Workers AI, and optionally other
           providers when enabled by an administrator). Those providers process data under their
           own terms and privacy policies, and only as needed to return results to you.
         </p>

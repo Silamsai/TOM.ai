@@ -4,10 +4,9 @@
 
 | Variable | Required | Purpose |
 |----------|----------|---------|
-| `MONGODB_URI` | Yes | MongoDB connection string |
-| `DB_NAME` | No | Database name (default `tom-ai-db`) |
+| `DATABASE_URL` | Yes | Neon Postgres connection string (tables are created automatically) |
 | `JWT_SECRET` | Yes | Signs user JWTs; admin secret is this + `-admin` |
-| `GEMINI_API_KEY` | Yes | Chat, embeddings, image prompt enhance |
+| `GROQ_API_KEY` | Yes | Chat, tool calling, image prompt enhance ([console.groq.com/keys](https://console.groq.com/keys)) |
 | `GOOGLE_CLIENT_ID` | For Google | OAuth client id |
 | `GOOGLE_CLIENT_SECRET` | For Google | OAuth client secret |
 | `GOOGLE_SIGNIN_REDIRECT_URI` | Recommended | Sign-in callback URL |
@@ -16,19 +15,30 @@
 | `FRONTEND_URL` | Recommended | CORS allowlist origin |
 | `ADMIN_PASSWORD` | For admin | Enables admin login |
 | `ADMIN_USERNAME` | No | Default `admin@tomai.com` |
-| `SENDGRID_API_KEY` | For email | Preferred mail transport |
-| `RESEND_API_KEY` | For email | Fallback / alternative mail |
-| `RESEND_FROM` | With Resend | From address |
-| `OPENAI_API_KEY` | Optional | Enable GPT models |
-| `ANTHROPIC_API_KEY` | Optional | Enable Claude models |
-| `NODE_ENV` | No | Error verbosity |
+| `RESEND_API_KEY` | For email | Mail transport (OTP, task alerts, reminders) |
+| `RESEND_FROM` | With Resend | From address; `TOM.AI <onboarding@resend.dev>` until you verify a domain |
+| `SENDGRID_API_KEY` | Optional | Alternative mail transport (used first if set) |
+| `OPENAI_API_KEY` | Optional | Enable `gpt-*` models |
+| `ANTHROPIC_API_KEY` | Optional | Enable `claude-*` models |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | For GitHub | GitHub OAuth App — enables the GitHub connector (optional `GITHUB_SCOPES`, default `read:user read:org`; add `repo` for private repos) |
+| `NOTION_CLIENT_ID` / `NOTION_CLIENT_SECRET` | For Notion | Notion public integration — enables the Notion connector |
+| `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET` | For Slack | Slack app (user token scopes) — enables the Slack connector; Slack requires an **https** redirect URL |
+| `CONNECTOR_REDIRECT_URI` | Optional | Extra allowed connector redirect, default `<frontend>/connect/callback` |
+| `ALLOW_DEV_OTP` | Local only | `true` returns the OTP in the API response when email sending fails |
+| `NODE_ENV` | No | `development` shows full error details |
+
+### Bindings (in `wrangler.toml`, not secrets)
+
+| Binding | Purpose |
+|---------|---------|
+| `AI` (`[ai] binding = "AI"`) | Cloudflare Workers AI — RAG embeddings with `@cf/baai/bge-base-en-v1.5` (768-d). Needs `npx wrangler login` and a workers.dev subdomain on the account; no API key. |
 
 ## Frontend (`.env`)
 
 | Variable | Required | Purpose |
 |----------|----------|---------|
 | `REACT_APP_API_URL` | Recommended | API base; defaults to `/api` if unset |
-| `REACT_APP_GOOGLE_CLIENT_ID` | For Google UI | Sign-in button |
+| `REACT_APP_GOOGLE_CLIENT_ID` | For Google UI | Sign-in button (same value as backend `GOOGLE_CLIENT_ID`) |
 | `REACT_APP_GOOGLE_SIGNIN_REDIRECT_URI` | Recommended | Must match Google Console + backend |
 | `REACT_APP_GOOGLE_CONNECT_REDIRECT_URI` | Recommended | Connect flow redirect |
 | `REACT_APP_GOOGLE_REDIRECT_URI` | Fallback | Shared redirect |
@@ -42,13 +52,18 @@ See [Custom assets](./assets.md) for asset-related env flags.
 **Backend `.dev.vars` (do not commit secrets):**
 
 ```env
-MONGODB_URI=mongodb+srv://...
+DATABASE_URL=postgresql://user:password@ep-xxxx-pooler.region.aws.neon.tech/neondb?sslmode=require
 JWT_SECRET=long-random-string
-GEMINI_API_KEY=...
+GROQ_API_KEY=gsk_...
+RESEND_API_KEY=re_...
+RESEND_FROM=TOM.AI <onboarding@resend.dev>
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
+GOOGLE_SIGNIN_REDIRECT_URI=http://localhost:3000/auth/google/callback
+GOOGLE_CONNECT_REDIRECT_URI=http://localhost:3000/auth/google/callback
 FRONTEND_URL=http://localhost:3000
 ADMIN_PASSWORD=...
+ALLOW_DEV_OTP=true
 ```
 
 **Frontend `.env`:**

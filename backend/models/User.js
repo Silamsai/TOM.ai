@@ -55,12 +55,16 @@ const userSchema = new mongoose.Schema(
       gmail: { type: String, default: null },
       calendar: { type: String, default: null },
       tasks: { type: String, default: null },
+      drive: { type: String, default: null },
     },
     permissions: {
       gmail: { type: Boolean, default: false },
       calendar: { type: Boolean, default: false },
       tasks: { type: Boolean, default: false },
+      drive: { type: Boolean, default: false },
     },
+    // ---- Third-party connectors (GitHub, Notion, Slack): { [id]: { accessToken, account, ... } }
+    connectors: { type: Object, default: () => ({}) },
     aiPersona: {
       type: String,
       enum: ['professional', 'creative', 'sarcastic', 'empathetic'],
@@ -125,6 +129,7 @@ userSchema.methods.toJSON = function () {
   delete obj.googleToken;
   delete obj.googleRefreshToken;
   delete obj.tokens;
+  delete obj.connectors;
   delete obj.__v;
   return obj;
 };

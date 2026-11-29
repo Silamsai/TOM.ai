@@ -59,7 +59,7 @@ const reminderSchema = new mongoose.Schema(
 // Compound index for efficient pending reminder lookups per user
 reminderSchema.index({ userId: 1, sent: 1, scheduledTime: 1 });
 
-// TTL index — MongoDB auto-deletes reminders 7 days after their scheduledTime
+// Reminders older than 7 days are removed by the daily cron (cronJobs.cleanupOldTasks)
 reminderSchema.index(
   { scheduledTime: 1 },
   { expireAfterSeconds: 7 * 24 * 60 * 60 }

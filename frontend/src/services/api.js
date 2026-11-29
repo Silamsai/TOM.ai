@@ -99,7 +99,7 @@ export const getUserIntegrations = () =>
 // ============================================================
 // CHAT
 // ============================================================
-export const sendChatMessage = (message, attachments = [], conversationId = null, model = 'gemini-2.5-flash', mode = 'standard') =>
+export const sendChatMessage = (message, attachments = [], conversationId = null, model = 'openai/gpt-oss-120b', mode = 'standard') =>
   api.post('/chat/message', { message, attachments, conversationId, model, mode });
 
 export const getChatHistory = (conversationId = null) =>
@@ -173,6 +173,23 @@ export const revokeCalendarAccess = () => api.post('/oauth/revoke/calendar');
 export const revokeTasksAccess = () => api.post('/oauth/revoke/tasks');
 
 export const revokeAllGoogle = () => api.post('/oauth/revoke/all-google');
+
+export const revokeDriveAccess = () => api.post('/oauth/revoke/drive');
+
+// ============================================================
+// THIRD-PARTY CONNECTORS (GitHub, Notion, Slack)
+// ============================================================
+export const CONNECTOR_CALLBACK_URL = `${window.location.origin}/connect/callback`;
+
+export const getConnectorStatus = () => api.get('/connectors/status');
+
+export const getConnectorConnectUrl = (id) =>
+  api.get(`/connectors/${id}/connect-url`, { params: { redirectUri: CONNECTOR_CALLBACK_URL } });
+
+export const completeConnectorCallback = (id, code, state) =>
+  api.post(`/connectors/${id}/callback`, { code, state, redirectUri: CONNECTOR_CALLBACK_URL });
+
+export const disconnectConnector = (id) => api.post(`/connectors/${id}/disconnect`);
 
 // ============================================================
 // RAG — Personal Knowledge Base

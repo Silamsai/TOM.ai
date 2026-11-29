@@ -551,6 +551,82 @@
   line-height: 1.6;
 }
 
+.mcp-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.mcp-search-icon {
+  position: absolute;
+  left: 13px;
+  color: rgba(255, 255, 255, 0.4);
+  pointer-events: none;
+}
+
+.mcp-search-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 38px 0 38px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--white);
+  font-size: 13.5px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.mcp-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.mcp-search-input:focus {
+  border-color: rgba(124, 108, 252, 0.6);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.mcp-search-clear {
+  position: absolute;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+}
+
+.mcp-search-clear:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--white);
+}
+
+.mcp-empty-search {
+  padding: 28px 0;
+  text-align: center;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+body.light-mode .mcp-search-input {
+  background: rgba(0, 0, 0, 0.03);
+  border-color: rgba(0, 0, 0, 0.12);
+  color: #111;
+}
+
+body.light-mode .mcp-search-input::placeholder,
+body.light-mode .mcp-search-icon,
+body.light-mode .mcp-empty-search {
+  color: rgba(0, 0, 0, 0.45);
+}
+
 .mcp-apps {
   display: flex;
   flex-direction: column;
@@ -574,8 +650,23 @@
 }
 
 .mcp-app-icon {
-  font-size: 22px;
   flex-shrink: 0;
+  display: flex;
+}
+
+.mcp-brand-tile {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.mcp-app-coming-soon .mcp-brand-tile {
+  opacity: 0.85;
 }
 
 .mcp-app-info {

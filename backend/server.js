@@ -16,6 +16,7 @@ const adminRoutes = require('./routes/admin');
 const userRoutes = require('./routes/user');
 const ragRoutes = require('./routes/rag');
 const imageRoutes = require('./routes/image');
+const connectorRoutes = require('./routes/connectors');
 
 const app = new Hono();
 
@@ -52,7 +53,7 @@ app.use('*', async (c, next) => {
 
   const store = { db: null, client: null };
   return dbStorage.run(store, async () => {
-    // Lazily connect to MongoDB if not connected
+    // Lazily check the Postgres (Neon) connection once per isolate
     if (!dbConnected) {
       try {
         await connectDB();
@@ -113,6 +114,7 @@ mountRouter(app, '/api/admin', adminRoutes);
 mountRouter(app, '/api/user', userRoutes);
 mountRouter(app, '/api/rag', ragRoutes);
 mountRouter(app, '/api/image', imageRoutes);
+mountRouter(app, '/api/connectors', connectorRoutes);
 
 // Health Check
 app.get('/api/health', async (c) => {
@@ -179,7 +181,7 @@ app.onError((err, c) => {
       lowerMsg.includes('api_key') ||
       lowerMsg.includes('api key') ||
       lowerMsg.includes('apikey') ||
-      lowerMsg.includes('gemini') ||
+      lowerMsg.includes('groq') ||
       lowerMsg.includes('google')
     ) {
       message = 'AI brain not working, please wait.';

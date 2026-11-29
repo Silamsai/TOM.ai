@@ -38,7 +38,7 @@ import '../styles/sidebar.css';
 
 /* Fallback model if backend returns nothing */
 const DEFAULT_MODELS = [
-  { id: 'gemini-flash-latest', name: 'Gemini Flash Latest', shortName: 'Flash Latest', desc: 'Fast, responsive & multimodal', color: '#38bdf8', icon: 'zap' },
+  { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B (Groq)', shortName: 'OSS 120B', desc: 'Smart, fast reasoning & tool use', color: '#f55036', icon: 'brain' },
 ];
 
 const ICON_ALIASES = {
@@ -475,7 +475,7 @@ const Chat = () => {
   }, []);
 
   const [selectedModel, setSelectedModel] = useState(() => {
-    return localStorage.getItem('tom_ai_model') || 'gemini-2.5-flash';
+    return localStorage.getItem('tom_ai_model') || 'openai/gpt-oss-120b';
   });
   const [showModelDropdown, setShowModelDropdown] = useState(false);
   const modelDropdownRef = useRef(null);

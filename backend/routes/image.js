@@ -3,7 +3,7 @@ const router = express.Router();
 const axios = require('axios');
 const authMiddleware = require('../middleware/auth');
 const { rateLimit } = require('../middleware/rateLimit');
-const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { groqComplete } = require('../services/aiClient');
 
 // All image routes require authentication
 router.use(authMiddleware);
@@ -11,7 +11,7 @@ router.use(authMiddleware);
 /**
  * POST /api/image/generate
  * Generates an image by proxying to Pollinations AI.
- * Optionally enhances the user prompt with Gemini before sending.
+ * Optionally enhances the user prompt with Groq before sending.
  */
 router.post('/generate', rateLimit({ windowMs: 60_000, max: 10, keyPrefix: 'image' }), async (req, res) => {
     try {
@@ -21,7 +21,7 @@ router.post('/generate', rateLimit({ windowMs: 60_000, max: 10, keyPrefix: 'imag
             height = 1024,
             model = 'flux',       // flux | turbo | flux-realism | flux-anime | flux-3d
             style = '',           // optional style prefix
-            enhance = true,       // whether to use Gemini to enhance the prompt
+            enhance = true,       // whether to use Groq to enhance the prompt
             nologo = true,
             seed,
         } = req.body;
@@ -32,14 +32,10 @@ router.post('/generate', rateLimit({ windowMs: 60_000, max: 10, keyPrefix: 'imag
 
         let finalPrompt = prompt.trim();
 
-        // ── Optional Gemini prompt enhancement ───────────────────────────
+        // ── Optional Groq prompt enhancement ───────────────────────────
         if (enhance) {
             try {
-                const apiKey = process.env.GEMINI_API_KEY;
-                if (apiKey && apiKey !== 'your_gemini_api_key_here') {
-                    const genAI = new GoogleGenerativeAI(apiKey);
-                    const geminiModel = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-
+                if (process.env.GROQ_API_KEY) {
                     const enhanceInstruction = `You are an expert AI image prompt engineer. Your job is to take a basic image idea and rewrite it as a highly detailed, vivid, and visually specific prompt for an AI image generator (like Stable Diffusion / FLUX).
 
 Rules:
@@ -50,14 +46,13 @@ Rules:
 
 User's idea: "${finalPrompt}"`;
 
-                    const result = await geminiModel.generateContent(enhanceInstruction);
-                    const enhanced = result.response.text().trim();
+                    const enhanced = await groqComplete(enhanceInstruction, { model: 'openai/gpt-oss-20b', max_tokens: 400 });
                     if (enhanced && enhanced.length > 10) {
                         finalPrompt = enhanced;
                     }
                 }
             } catch (enhanceErr) {
-                console.warn('[Image] Gemini prompt enhancement failed, using raw prompt:', enhanceErr.message);
+                console.warn('[Image] Groq prompt enhancement failed, using raw prompt:', enhanceErr.message);
             }
         }
 

@@ -11,6 +11,7 @@ import PrivacyPolicy from './pages/PrivacyPolicy';
 import Chat from './pages/Chat';
 import TodoList from './pages/TodoList';
 import GoogleCallback from './pages/GoogleCallback';
+import ConnectorCallback from './pages/ConnectorCallback';
 import AdminPanel from './pages/AdminPanel';
 import Settings from './pages/Settings';
 import ImageGen from './pages/ImageGen';
@@ -40,6 +41,7 @@ const AnimatedRoutes = () => {
       <Route path="/terms" element={<TermsOfService />} />
       <Route path="/privacy" element={<PrivacyPolicy />} />
       <Route path="/auth/google/callback" element={<GoogleCallback />} />
+      <Route path="/connect/callback" element={<ConnectorCallback />} />
       <Route path="/admin" element={<AdminPanel />} />
       <Route path="/image-gen" element={<ImageGen />} />
       <Route

@@ -29,15 +29,15 @@ Full technical docs live in **[`docs/`](./docs/README.md)**:
 
 ### Backend
 - Cloudflare Workers app using `Hono` in `backend/server.js`
-- MongoDB access through a custom Mongoose-compatible layer in `backend/config/dbCompat.js`
+- Postgres (Neon) access through a custom Mongoose-compatible layer in `backend/config/dbCompat.js`
 - Worker deploy/dev config in `backend/wrangler.toml`
 - API groups in `backend/routes`
 
 ### AI and integrations
-- Gemini is the primary chat and embedding provider
+- Groq is the primary chat provider; Cloudflare Workers AI generates RAG embeddings
 - Optional OpenAI and Anthropic routing when API keys are configured
 - Google OAuth for sign-in and for Gmail / Calendar / Tasks
-- Personal documents are chunked, embedded, and stored in MongoDB for RAG
+- Personal documents are chunked, embedded, and stored in Postgres (Neon) for RAG
 
 ### Email and scheduled jobs
 - Email via SendGrid or Resend

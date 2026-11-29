@@ -58,7 +58,7 @@ const errorHandler = (err, req, res, next) => {
     lowerMsg.includes('api_key') ||
     lowerMsg.includes('api key') ||
     lowerMsg.includes('apikey') ||
-    lowerMsg.includes('gemini') ||
+    lowerMsg.includes('groq') ||
     lowerMsg.includes('google')
   ) {
     clientMessage = 'AI brain not working, please wait.';

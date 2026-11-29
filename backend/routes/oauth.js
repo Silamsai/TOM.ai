@@ -18,6 +18,7 @@ const GOOGLE_SCOPES = {
   gmail: 'https://www.googleapis.com/auth/gmail.readonly',
   calendar: 'https://www.googleapis.com/auth/calendar',
   tasks: 'https://www.googleapis.com/auth/tasks',
+  drive: 'https://www.googleapis.com/auth/drive.readonly',
 };
 
 const DEFAULT_REDIRECT_URI = 'http://localhost:3000/auth/google/callback';
@@ -56,6 +57,7 @@ router.get('/google/connect-url', authMiddleware, (req, res) => {
       GOOGLE_SCOPES.gmail,
       GOOGLE_SCOPES.calendar,
       GOOGLE_SCOPES.tasks,
+      GOOGLE_SCOPES.drive,
     ].join(' ');
 
     const redirectUri = resolveConnectRedirectUri(req.query?.redirectUri);
@@ -110,6 +112,7 @@ router.post('/google/connect-callback', authMiddleware, async (req, res, next) =
     const hasGmail = scopeStr.includes('gmail');
     const hasCalendar = scopeStr.includes('calendar');
     const hasTasks = scopeStr.includes('tasks');
+    const hasDrive = scopeStr.includes('auth/drive');
 
     // Build update object
     const update = {
@@ -132,6 +135,10 @@ router.post('/google/connect-callback', authMiddleware, async (req, res, next) =
       update['tokens.tasks'] = access_token;
       update['permissions.tasks'] = true;
     }
+    if (hasDrive) {
+      update['tokens.drive'] = access_token;
+      update['permissions.drive'] = true;
+    }
 
     await User.findByIdAndUpdate(req.userId, update);
 
@@ -146,6 +153,7 @@ router.post('/google/connect-callback', authMiddleware, async (req, res, next) =
           gmail: { connected: !!user.permissions?.gmail },
           calendar: { connected: !!user.permissions?.calendar },
           tasks: { connected: !!user.permissions?.tasks },
+          drive: { connected: !!user.permissions?.drive },
         },
       },
     });
@@ -272,6 +280,21 @@ router.post('/revoke/tasks', authMiddleware, async (req, res, next) => {
 });
 
 // ============================================================
+// POST /api/oauth/revoke/drive
+// ============================================================
+router.post('/revoke/drive', authMiddleware, async (req, res, next) => {
+  try {
+    await User.findByIdAndUpdate(req.userId, {
+      'tokens.drive': null,
+      'permissions.drive': false,
+    });
+    res.status(200).json({ success: true, message: 'Google Drive access revoked.' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ============================================================
 // POST /api/oauth/revoke/all-google
 // Revokes all Google integrations at once
 // ============================================================
@@ -281,9 +304,11 @@ router.post('/revoke/all-google', authMiddleware, async (req, res, next) => {
       'tokens.gmail': null,
       'tokens.calendar': null,
       'tokens.tasks': null,
+      'tokens.drive': null,
       'permissions.gmail': false,
       'permissions.calendar': false,
       'permissions.tasks': false,
+      'permissions.drive': false,
     });
     res.status(200).json({ success: true, message: 'All Google integrations disconnected.' });
   } catch (error) {

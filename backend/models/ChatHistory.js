@@ -40,7 +40,7 @@ const chatHistorySchema = new mongoose.Schema(
     /** The AI model used for this exchange */
     model: {
       type: String,
-      default: 'gemini-2.5-flash',
+      default: 'openai/gpt-oss-120b',
     },
     attachments: [
       {
