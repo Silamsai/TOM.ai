@@ -4,7 +4,7 @@ import { sendChatMessage, getChatHistory, getChatConversations, uploadRagDocumen
 import ChatMessage from '../components/ChatMessage';
 import AppShell from '../components/layout/AppShell';
 import AnimatedLogo from '../components/three/AnimatedLogo';
-import { getToken } from '../utils/storage';
+import { getToken, getUser, getGuestProfile } from '../utils/storage';
 import { generateGuestResponse } from '../utils/guestAI';
 import {
   getOrCreateCurrentSession, getSession,
@@ -33,6 +33,12 @@ import {
   PenLine,
   Leaf,
   Gem,
+  Plus,
+  Lightbulb,
+  ListChecks,
+  Mail,
+  ChevronRight,
+  ChevronLeft,
 } from 'lucide-react';
 import '../styles/pages.css';
 import '../styles/sidebar.css';
@@ -80,6 +86,13 @@ const getModelIcon = (iconName, size = 13) => {
       return <Cpu size={size} style={{ ...style, color: '#a0a0a0' }} />;
   }
 };
+
+/* Quick starters on the empty chat screen */
+const STARTERS = [
+  { icon: Mail, label: 'Write an email for me', prompt: 'Help me write a short, polite email. Ask me who it is for and what it is about.' },
+  { icon: Lightbulb, label: 'Explain something simply', prompt: 'Explain how AI chatbots work in simple words, like I am new to it.' },
+  { icon: ListChecks, label: 'Plan my day', prompt: 'Help me plan my day. Ask me what I need to get done, then make a simple schedule.' },
+];
 
 const renderModelProviderIcon = (m, size = 13) => {
   // Prefer model-specific icon, then provider icon
@@ -495,6 +508,28 @@ const Chat = () => {
     setShowModelDropdown(true);
   };
 
+  /* ── "+" menu: add files, generate image, knowledge base, model (on phones) ── */
+  const [showPlusMenu, setShowPlusMenu] = useState(false);
+  const [plusView, setPlusView] = useState('main'); // 'main' | 'models'
+  const plusMenuRef = useRef(null);
+  const closePlusMenu = () => { setShowPlusMenu(false); setPlusView('main'); };
+
+  useEffect(() => {
+    if (!showPlusMenu) return undefined;
+    const onOutside = (e) => {
+      if (plusMenuRef.current && !plusMenuRef.current.contains(e.target)) { setShowPlusMenu(false); setPlusView('main'); }
+    };
+    const onEsc = (e) => { if (e.key === 'Escape') { setShowPlusMenu(false); setPlusView('main'); } };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('touchstart', onOutside);
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('touchstart', onOutside);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, [showPlusMenu]);
+
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (modelDropdownRef.current && !modelDropdownRef.current.contains(event.target)) {
@@ -683,6 +718,8 @@ const Chat = () => {
 
   const showEmpty = messages.length === 0 && !loading;
 
+  const firstName = ((getUser()?.name || getGuestProfile()?.name || '').trim().split(/\s+/)[0]) || '';
+
   /* ── Shared input bar ── */
   const renderInputBar = () => {
     const currentModelObj = availableModels.find(m => m.id === selectedModel) || availableModels[0] || DEFAULT_MODELS[0];
@@ -730,49 +767,97 @@ const Chat = () => {
             <div className="chat-input-footer">
               <input type="file" ref={fileInputRef} hidden onChange={handleFileUpload} accept="image/*,application/pdf" />
 
-              {/* Attach (only in standard mode) */}
-              {chatMode === 'standard' && (
+              {/* "+" menu: everything extra lives here, so the bar stays simple */}
+              <div className="chat-plus-wrap" ref={plusMenuRef}>
                 <button
-                  className="chat-pill-btn"
-                  onClick={() => fileInputRef.current?.click()}
+                  className={`chat-plus-btn${showPlusMenu ? ' open' : ''}`}
+                  onClick={() => (showPlusMenu ? closePlusMenu() : setShowPlusMenu(true))}
                   disabled={loading}
-                  title="Attach file"
                   type="button"
+                  title="Add files and more"
+                  aria-label="Add files and more"
+                  aria-haspopup="menu"
+                  aria-expanded={showPlusMenu}
                 >
-                  <Paperclip size={11} />
-                  <span>Attach</span>
+                  <Plus size={18} />
                 </button>
-              )}
 
-              {/* In personal mode: open KB panel pill */}
-              {chatMode === 'personal' && (
-                <button
-                  className="chat-pill-btn"
-                  onClick={() => setKbOpen(true)}
-                  type="button"
-                  title="Manage Knowledge Base"
-                >
-                  <BookOpen size={11} />
-                  <span>Knowledge Base</span>
-                </button>
-              )}
-
-              {/* Generate Image — route to image workspace */}
-              {chatMode !== 'personal' && (
-                <button
-                  className="chat-pill-btn"
-                  onClick={() => navigate('/image-gen')}
-                  type="button"
-                  title="Open Image Generator"
-                >
-                  <ImagePlus size={11} />
-                  <span>Generate Image</span>
-                </button>
-              )}
+                {showPlusMenu && (
+                  <div className="chat-plus-menu" role="menu">
+                    {plusView === 'main' ? (
+                      <>
+                        {chatMode === 'standard' && (
+                          <button type="button" role="menuitem" className="chat-plus-item"
+                            onClick={() => { closePlusMenu(); fileInputRef.current?.click(); }}>
+                            <span className="chat-plus-icon"><Paperclip size={16} /></span>
+                            <span className="chat-plus-text">
+                              <span className="chat-plus-label">Add photos &amp; files</span>
+                              <span className="chat-plus-desc">Images or PDF</span>
+                            </span>
+                          </button>
+                        )}
+                        {chatMode === 'standard' && (
+                          <button type="button" role="menuitem" className="chat-plus-item"
+                            onClick={() => { closePlusMenu(); navigate('/image-gen'); }}>
+                            <span className="chat-plus-icon"><ImagePlus size={16} /></span>
+                            <span className="chat-plus-text">
+                              <span className="chat-plus-label">Generate image</span>
+                              <span className="chat-plus-desc">Create a picture from text</span>
+                            </span>
+                          </button>
+                        )}
+                        <button type="button" role="menuitem" className="chat-plus-item"
+                          onClick={() => { closePlusMenu(); setKbOpen(true); }}>
+                          <span className="chat-plus-icon"><BookOpen size={16} /></span>
+                          <span className="chat-plus-text">
+                            <span className="chat-plus-label">Knowledge base</span>
+                            <span className="chat-plus-desc">Upload documents to ask about</span>
+                          </span>
+                        </button>
+                        {chatMode !== 'personal' && (
+                          <button type="button" role="menuitem" className="chat-plus-item chat-plus-item--model"
+                            onClick={() => setPlusView('models')}>
+                            <span className="chat-plus-icon">{renderModelProviderIcon(currentModelObj, 16)}</span>
+                            <span className="chat-plus-text">
+                              <span className="chat-plus-label">Model</span>
+                              <span className="chat-plus-desc">{currentModelObj.name}</span>
+                            </span>
+                            <ChevronRight size={15} className="chat-plus-chevron" />
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <button type="button" className="chat-plus-back" onClick={() => setPlusView('main')}>
+                          <ChevronLeft size={15} /> Choose model
+                        </button>
+                        <div className="chat-plus-models">
+                          {availableModels.map(m => (
+                            <button key={m.id} type="button" role="menuitemradio" aria-checked={selectedModel === m.id}
+                              className={`chat-plus-item${selectedModel === m.id ? ' active' : ''}`}
+                              onClick={() => {
+                                setSelectedModel(m.id);
+                                localStorage.setItem('tom_ai_model', m.id);
+                                closePlusMenu();
+                              }}>
+                              <span className="chat-plus-icon">{renderModelProviderIcon(m, 15)}</span>
+                              <span className="chat-plus-text">
+                                <span className="chat-plus-label">{m.name}</span>
+                                {m.desc ? <span className="chat-plus-desc">{m.desc}</span> : null}
+                              </span>
+                              {selectedModel === m.id && <Check size={14} className="chat-plus-chevron" />}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
 
               {/* Model selector pill */}
               {chatMode !== 'personal' && (
-                <div className="chat-model-select-wrapper" ref={modelDropdownRef}>
+                <div className="chat-model-select-wrapper chat-model-select--desktop" ref={modelDropdownRef}>
                   <button
                     className="chat-pill-btn"
                     onClick={toggleModelDropdown}
@@ -826,7 +911,7 @@ const Chat = () => {
                 </div>
               )}
 
-              <div style={{ flex: 1 }} />
+              <div className="chat-input-spacer" style={{ flex: 1 }} />
 
               {/* Speech-to-Text Voice Recording Button */}
               <button
@@ -960,8 +1045,30 @@ const Chat = () => {
                 </div>
               ) : (
                 <>
-                  <h1 className="chat-empty-title">What can I help with?</h1>
-                  <p className="chat-empty-sub">Ask a question or start a conversation</p>
+                  <div className="chat-hero">
+                    <AnimatedLogo size="md" className="chat-hero-logo" />
+                    <h1 className="chat-empty-title">
+                      {firstName ? <><span className="chat-hero-hi">Hi {firstName},</span><br /></> : null}
+                      What's on your mind?
+                    </h1>
+                  </div>
+
+                  <div className="chat-starters" role="list">
+                    {STARTERS.map(({ icon: Icon, label, prompt }) => (
+                      <button
+                        key={label}
+                        type="button"
+                        role="listitem"
+                        className="chat-starter"
+                        onClick={() => sendMessage(prompt)}
+                        disabled={loading}
+                      >
+                        <Icon size={18} className="chat-starter-icon" />
+                        <span>{label}</span>
+                      </button>
+                    ))}
+                  </div>
+
                   <div className="chat-center-input">
                     {renderInputBar()}
                   </div>

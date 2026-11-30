@@ -3,6 +3,7 @@ const router = express.Router();
 const ChatHistory = require('../models/ChatHistory');
 const User = require('../models/User');
 const { sendMessage, generateChatTitle } = require('../services/geminiService');
+const { isAbusive } = require('../services/conduct');
 const authMiddleware = require('../middleware/auth');
 const { rateLimit } = require('../middleware/rateLimit');
 const { ERRORS, MAX_CHAT_HISTORY } = require('../config/constants');
@@ -57,8 +58,8 @@ router.post('/message', rateLimit({ windowMs: 60_000, max: 30, keyPrefix: 'chat'
       attachments: attachments || [],
     });
 
-    // Index chat in RAG Vector Store
-    try {
+    // Index chat in RAG Vector Store (skip abusive exchanges so they never resurface as "context")
+    if (!isAbusive(message.trim())) try {
       const { indexChatMessage } = require('../services/ragService');
       const promise = indexChatMessage(req.userId, message.trim(), response).catch(e => console.error('[RAG] Index chat error:', e));
       if (typeof req.waitUntil === 'function') {

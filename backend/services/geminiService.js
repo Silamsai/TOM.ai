@@ -7,6 +7,7 @@
 
 const { groqChat, isGroqModel, DEFAULT_GROQ_MODEL, FALLBACK_GROQ_MODELS } = require('./aiClient');
 const { getConnectorTools } = require('./connectors');
+const { isAbusive, fallbackAbuseReply, abuseSystemPrompt } = require('./conduct');
 const ChatHistory = require('../models/ChatHistory');
 const Task = require('../models/Task');
 const { searchPersonalDocuments } = require('./ragService');
@@ -634,6 +635,18 @@ const sendMessage = async (userId, userMessage, user, selectedModel = DEFAULT_GR
     console.error('[Chat] Failed to fetch chat history context:', error.message);
   }
 
+  // Rude/abusive message aimed at the assistant: answer calmly with a focused
+  // prompt (no tools, no RAG, no persona) so it never gets treated as a "topic".
+  const rawUserText = (typeof userMessage === 'object' && userMessage.text ? userMessage.text : String(userMessage))
+    .replace(/^>\s*\*\*Replying to:\*\*.*(\n|$)/i, '').trim();
+  if (isAbusive(rawUserText)) {
+    const chronological = rawHistory; // already reversed to oldest → newest above
+    let streak = 1;
+    for (let i = chronological.length - 1; i >= 0 && isAbusive(chronological[i].userMessage); i--) streak++;
+    const lastAssistantReply = chronological.length ? chronological[chronological.length - 1].claudeResponse : '';
+    return replyToAbuse(rawUserText, { name: user?.name?.split(' ')[0], lastAssistantReply, streak }, selectedModel);
+  }
+
   // Groq models to try, in order (selected model first)
   const models = [];
   if (isGroqModel(selectedModel)) models.push(selectedModel);
@@ -937,6 +950,45 @@ Current date/time: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkat
     response: localFallback(userText),
     usage: { input: 0, output: 0 },
   };
+};
+
+/**
+ * Calm reply to a rude/abusive message. Uses the model for a natural reply in the
+ * user's language, checks it, and falls back to a canned reply if anything is off.
+ */
+const replyToAbuse = async (text, ctx, selectedModel) => {
+  const usage = { input: 0, output: 0 };
+  if (!process.env.GROQ_API_KEY) return { response: fallbackAbuseReply(ctx.streak), usage };
+  const models = [];
+  if (isGroqModel(selectedModel)) models.push(selectedModel);
+  for (const m of FALLBACK_GROQ_MODELS) if (!models.includes(m)) models.push(m);
+
+  for (const model of models.slice(0, 2)) {
+    try {
+      const data = await groqChat({
+        model,
+        reasoning_effort: 'low',
+        temperature: 0.6,
+        max_tokens: 400,
+        messages: [
+          { role: 'system', content: abuseSystemPrompt(ctx) },
+          { role: 'user', content: String(text).slice(0, 500) },
+        ],
+      });
+      usage.input += data.usage?.prompt_tokens || 0;
+      usage.output += data.usage?.completion_tokens || 0;
+      const reply = (data.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+      const looksWrong = !reply
+        || reply.length > 320
+        || /\b(nice|great|interesting|good)\s+(topic|question)\b/i.test(reply)
+        || /^\s*[-*#\d]/m.test(reply)
+        || isAbusive(reply);
+      if (!looksWrong) return { response: reply, usage };
+    } catch (err) {
+      console.error('[Conduct] Model reply failed:', (err.message || '').slice(0, 150));
+    }
+  }
+  return { response: fallbackAbuseReply(ctx.streak), usage };
 };
 
 /**
