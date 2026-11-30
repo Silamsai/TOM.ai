@@ -611,12 +611,14 @@ const processTaskCreation = async (userId, responseText, user) => {
 /**
  * Sends a user message to the AI (Groq by default) and returns the response.
  */
-const sendMessage = async (userId, userMessage, user, selectedModel = DEFAULT_GROQ_MODEL, mode = 'standard') => {
-  // Fetch recent chat history from the database for context memory
+const sendMessage = async (userId, userMessage, user, selectedModel = DEFAULT_GROQ_MODEL, mode = 'standard', conversationId = null) => {
+  // Fetch recent history of THIS conversation only, so a new chat starts fresh
+  // and earlier unrelated chats don't leak into the reply.
   let formattedHistory = [];
   let rawHistory = [];
   try {
-    rawHistory = await ChatHistory.find({ userId })
+    const historyFilter = conversationId ? { userId, conversationId } : { userId };
+    rawHistory = await ChatHistory.find(historyFilter)
       .sort({ timestamp: -1 })
       .limit(8)
       .lean();
@@ -677,6 +679,18 @@ const sendMessage = async (userId, userMessage, user, selectedModel = DEFAULT_GR
     simulationGuideline = `\n- **AI Assistant Model (Claude 4.8 Opus - Simulated)**: Emulate a masterful, extremely deep-thinking, creative, and empathetic assistant that excels in philosophy, coding, math, and long-form narrative. Write detailed, rich, and deeply explained responses with warmth.`;
   }
 
+  const conductGuideline = `
+- **Rude, abusive or offensive messages** (insults, swearing at you, slurs, "f*** you", etc.):
+  * Read the message for what it is. Swearing AT you is NOT a topic, question, or something to learn about. Never praise it ("nice topic", "great question", "interesting!") and never turn it into a lesson or a list of suggestions.
+  * Reply in 1–2 short, calm, human sentences. Don't lecture, moralise, or act hurt, and never insult back or repeat the slur.
+  * Acknowledge that they seem frustrated, and offer to help. If an earlier answer of yours in this chat was wrong or unhelpful, briefly own it and offer to fix it.
+    Examples: "Sounds like you're frustrated. Did I get something wrong? Tell me and I'll fix it." / "Fair enough, that last answer missed the mark. What do you need?"
+  * If the swearing is just casual emphasis inside a real request ("this f***ing code won't compile"), ignore the language and help with the request normally.
+  * If they keep being abusive, stay brief and neutral: "I'm here when you want help with something."
+  * Hate speech or threats toward other people or groups: don't engage with or repeat them; briefly decline and steer back.
+  * Keep your persona, but these rules come first. The sarcastic persona must not mock or provoke an upset user.
+- **Emotional distress**: if the user sounds genuinely upset, sad, or overwhelmed, respond with warmth first, before anything else. If they mention self-harm or suicide, respond with care and encourage them to reach out to someone they trust or a local crisis helpline.`;
+
   const taskInstructions = `
 - **Task Creation Capability**:
   * You can create tasks for the user. If the user asks to "create a task", "add a task", "remind me to...", etc., you must ask for details if they aren't provided.
@@ -723,6 +737,7 @@ Strict Guidelines:
 2. Cite the name of the file/document where you found the information. (e.g. "According to policy_brief.pdf...")
 3. If the context does not contain the answer, politely state: "I couldn't find the answer in your uploaded documents."
 4. Maintain a highly professional, accurate, clear, and structured tone. Avoid chatty filler words.
+5. If the message is a greeting, small talk, or rude/abusive rather than a question, don't search for it in the documents; reply briefly and naturally instead, following these rules:${conductGuideline}
 
 Current user: ${user?.name || 'User'} (${user?.email || ''})
 Current date/time: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST${ragContext}`
@@ -742,10 +757,13 @@ ${personaGuideline}
   * If the user requests a "sheet style" or "table style", format the data (such as emails, tasks, etc.) into clean Markdown tables with columns.
   * If the user requests a "report style", format the response with clear headings, bullet points, summary sections, and key takeaways.
   * Avoid unnecessary preambles or explanations unless requested.
-- Show emotional intelligence and empathy: match the user's tone (humorous, serious, excited, or relaxed).
+- Show emotional intelligence and empathy: understand what the user actually means and feels, and adapt (humorous, serious, excited, or relaxed). Never mirror hostility.
 - Format lists and code using markdown when helpful.
-- Always respond in the same language the user writes in.
-- Be proactive: after helping, offer related suggestions.
+- Always respond in the same language the user writes in (including Hinglish, Telugu, Hindi, etc.).
+- Short messages get short replies. Greetings, thanks, small talk and one-word messages get one or two natural sentences: no headings, lists or "here's what I can do" menus.
+- When it genuinely helps, end with one brief related suggestion. Skip it for small talk, emotional moments, and rude messages.
+
+Conduct:${conductGuideline}
 
 Current user: ${user?.name || 'User'} (${user?.email || ''})
 Current date/time: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST${ragContext}`;
@@ -921,6 +939,75 @@ Current date/time: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkat
   };
 };
 
+/**
+ * Chat titles (like ChatGPT / Claude): a short 2–6 word name for a conversation,
+ * generated from its first message. Falls back to a trimmed version of the message.
+ */
+const TITLE_MAX = 60;
+
+const stripForTitle = (text) => String(text || '')
+  .replace(/^>\s*\*\*Replying to:\*\*.*(\n|$)/i, '') // reply-quote prefix the UI adds
+  .replace(/```[\s\S]*?```/g, ' code ')
+  .replace(/[#*_`>~\[\]()!]/g, ' ')
+  .replace(/https?:\/\/\S+/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+const fallbackChatTitle = (text) => {
+  const clean = stripForTitle(text);
+  if (!clean) return 'New Chat';
+  const words = clean.split(' ').slice(0, 6).join(' ');
+  const t = words.length > 40 ? `${words.slice(0, 40).trim()}…` : words;
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+const cleanTitle = (raw) => {
+  let t = String(raw || '')
+    .replace(/<think>[\s\S]*?<\/think>/g, '')
+    .split('\n').map((l) => l.trim()).filter(Boolean)[0] || '';
+  t = t.replace(/^(title|chat title)\s*:\s*/i, '')
+    .replace(/^["'“”‘’`*]+|["'“”‘’`*]+$/g, '')
+    .replace(/[.。!]+$/, '')
+    .trim();
+  if (t.length > TITLE_MAX) t = `${t.slice(0, TITLE_MAX).trim()}…`;
+  return t;
+};
+
+const generateChatTitle = async (firstMessage) => {
+  const text = stripForTitle(firstMessage).slice(0, 1500);
+  if (!text) return 'New Chat';
+  if (!process.env.GROQ_API_KEY) return fallbackChatTitle(text);
+  try {
+    const data = await groqChat({
+      model: 'openai/gpt-oss-20b',
+      reasoning_effort: 'low',
+      temperature: 0.3,
+      max_tokens: 300,
+      messages: [
+        {
+          role: 'system',
+          content: `You name chat conversations for a sidebar history list, like ChatGPT and Claude do.
+Given the user's first message, reply with ONLY a short title: 2 to 6 words, Title Case, no quotes, no emojis, no ending punctuation.
+Describe the topic, not the wording. Write the title in the language of the message.
+Examples:
+"how do i reverse a linked list in python" -> Reverse Linked List in Python
+"write an email to my boss asking for leave tomorrow" -> Leave Request Email
+"what's the capital of australia" -> Capital of Australia
+"hi" -> Greeting
+"bro my code is not working why" -> Debugging Code Issue
+For rude, insulting or offensive messages, never repeat the words; use a neutral title such as "Frustrated Message" or "Casual Chat".`,
+        },
+        { role: 'user', content: text },
+      ],
+    });
+    const title = cleanTitle(data.choices?.[0]?.message?.content);
+    return title || fallbackChatTitle(text);
+  } catch (err) {
+    console.error('[Title] Generation failed, using fallback:', (err.message || '').slice(0, 150));
+    return fallbackChatTitle(text);
+  }
+};
+
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 const localFallback = (userMessage) => {
@@ -957,4 +1044,4 @@ const parseGeminiResponse = (responseText) => {
   return { hasTaskIntent, hasReminderIntent, extractedTask };
 };
 
-module.exports = { sendMessage, parseClaudeResponse: parseGeminiResponse };
+module.exports = { sendMessage, generateChatTitle, parseClaudeResponse: parseGeminiResponse };

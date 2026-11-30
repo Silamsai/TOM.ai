@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { sendChatMessage, getChatHistory, uploadRagDocument, getRagDocuments, deleteRagDocument } from '../services/api';
+import { sendChatMessage, getChatHistory, getChatConversations, uploadRagDocument, getRagDocuments, deleteRagDocument } from '../services/api';
 import ChatMessage from '../components/ChatMessage';
 import AppShell from '../components/layout/AppShell';
 import AnimatedLogo from '../components/three/AnimatedLogo';
@@ -8,7 +8,8 @@ import { getToken } from '../utils/storage';
 import { generateGuestResponse } from '../utils/guestAI';
 import {
   getOrCreateCurrentSession, getSession,
-  addMessage, updateSessionTitle, setCurrentId, createSession
+  addMessage, updateSessionTitle, setCurrentId, createSession,
+  setSessionTitle, mergeServerSessions, quickTitle
 } from '../utils/chatSessions';
 import {
   Send,
@@ -555,6 +556,14 @@ const Chat = () => {
     }
   }, [input]);
 
+  /* ── Load chat titles from the server so the sidebar history is named on every device ── */
+  useEffect(() => {
+    if (!token) return;
+    getChatConversations()
+      .then(res => mergeServerSessions(res.data?.data || []))
+      .catch(() => { /* sidebar keeps local titles */ });
+  }, [token]);
+
   useEffect(() => {
     if (token) {
       const fetchHistory = async () => {
@@ -608,6 +617,14 @@ const Chat = () => {
     setError('');
     setLoading(true);
 
+    // Name a brand-new chat right away (placeholder), like ChatGPT/Claude
+    const sessionBefore = getSession(sessionId);
+    const isUntitled = !sessionBefore || !sessionBefore.title || sessionBefore.title === 'New Chat';
+    const placeholderTitle = token && isUntitled && messages.length === 0
+      ? quickTitle(trimmed || sentAttachments[0]?.fileName)
+      : null;
+    if (placeholderTitle) setSessionTitle(sessionId, placeholderTitle);
+
     try {
       let botText;
       if (token) {
@@ -615,8 +632,13 @@ const Chat = () => {
           trimmed || `Please review the attached file: ${sentAttachments[0]?.fileName}`,
           sentAttachments, sessionId, selectedModel, chatMode
         );
-        const { botResponse, timestamp } = res.data.data;
+        const { botResponse, timestamp, title, isNewConversation } = res.data.data;
         botText = botResponse;
+        // Replace the placeholder with the AI-generated title (unless the user renamed it meanwhile)
+        const current = getSession(sessionId);
+        const userRenamed = placeholderTitle && current && current.title !== placeholderTitle;
+        if (title && isNewConversation && !userRenamed) setSessionTitle(sessionId, title);
+        else setSessionTitle(sessionId, null); // just move it to the top of the history
         const botMsg = { type: 'bot', message: botText, timestamp, id: `b-${Date.now()}` };
         setMessages(prev => [...prev, botMsg]);
       } else {
@@ -632,6 +654,9 @@ const Chat = () => {
       const errMsg = err.response?.data?.message || 'Failed to get response. Please try again.';
       setError(errMsg);
       setMessages(prev => prev.filter(m => m.id !== userMsg.id));
+      if (placeholderTitle && getSession(sessionId)?.title === placeholderTitle) {
+        setSessionTitle(sessionId, 'New Chat', { touch: false });
+      }
     } finally {
       setLoading(false);
     }

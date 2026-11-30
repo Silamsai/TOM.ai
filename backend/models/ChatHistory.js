@@ -37,6 +37,11 @@ const chatHistorySchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    /** Sidebar title for the conversation, set on its first message (like ChatGPT/Claude) */
+    conversationTitle: {
+      type: String,
+      default: null,
+    },
     /** The AI model used for this exchange */
     model: {
       type: String,
