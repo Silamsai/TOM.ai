@@ -162,10 +162,53 @@ const defaultReply = (msg) => {
   ]);
 };
 
+/* ── Rude / abusive messages ── */
+// Swearing or insults aimed at the assistant ("fuck you", "you're useless", "stfu")
+const TARGETED_ABUSE = new RegExp([
+  String.raw`\b(f+u+c+k+|fuk|fck|f\*+k|fk)\s*(you|u|ya|off|tom|this bot|this app)\b`,
+  String.raw`\bscrew\s+(you|u|tom|this bot)\b`,
+  String.raw`\b(you|u|tom)\s*('re|re|are|r|is)\s+(so |such |an? |really |fucking |fkin )*(stupid|idiot|dumb|useless|moron|trash|garbage|worthless|loser|bitch|asshole|pathetic|shit|crap)\b`,
+  String.raw`\b(you|u)\s+(idiot|moron|bitch|asshole|loser|bastard)\b`,
+  String.raw`\b(stfu|shut\s*up|go\s*to\s*hell|piss\s*off|go\s*die)\b`,
+].join('|'), 'i');
+
+// Strong profanity / insults in English and common Hindi slang
+const PROFANITY = /\b(f+u+c+k+\w*|fuk|fck|f\*+k|motherf\w*|sh[i1]t+(ty|s|head)?|bitch\w*|bastard|asshole|dickhead|wtf|idiot|moron|chutiy\w*|madarchod|bh?enchod|behenchod|gandu|harami|kamina|lavde|bsdk)\b/i;
+
+const isRudeMessage = (msg) => {
+  if (TARGETED_ABUSE.test(msg)) return true;
+  // Mostly just swearing, with no real request in it
+  const words = msg.split(/\s+/).filter(Boolean);
+  return PROFANITY.test(msg) && words.length <= 4;
+};
+
+const RUDE_COUNT_KEY = 'tom_ai_guest_rude';
+const rudeReply = () => {
+  let count = 0;
+  try {
+    count = Number(sessionStorage.getItem(RUDE_COUNT_KEY) || 0) + 1;
+    sessionStorage.setItem(RUDE_COUNT_KEY, String(count));
+  } catch { /* storage unavailable */ }
+
+  if (count >= 3) return `I'm here whenever you want help with something.`;
+  if (count === 2) return pick([
+    `Got it, you're annoyed. If you tell me what went wrong, I'll do my best to fix it.`,
+    `I hear you. What can I do to actually help?`,
+  ]);
+  return pick([
+    `Sounds like you're frustrated. Did I get something wrong? Tell me what you need and I'll sort it out.`,
+    `Okay, that wasn't great on my end, I guess. What were you trying to do? I'll help.`,
+    `Rough moment? I'm still here to help. What do you need?`,
+  ]);
+};
+
 /* ── Main export ── */
 export const generateGuestResponse = async (userMessage) => {
   const msg = userMessage.toLowerCase().trim();
   await sleep(500 + Math.random() * 700);
+
+  if (isRudeMessage(msg)) return rudeReply();
+  try { sessionStorage.removeItem(RUDE_COUNT_KEY); } catch { /* ignore */ }
 
   if (/\b(generate|draw|create|make|show|paint)\b.*\b(image|picture|photo|sketch|painting|illustration|drawing|art)\b/i.test(userMessage) ||
     /^(draw|paint|sketch|generate an image of)\b/i.test(userMessage)) {

@@ -134,6 +134,30 @@
     padding: 10px 10px 12px;
   }
 
+  /* Empty chat: greeting in the middle, input pinned to the bottom
+     (like ChatGPT / Claude / Gemini on phones) */
+  .chat-empty-v2 {
+    padding: 16px 10px 12px;
+  }
+
+  .chat-empty-content,
+  .chat-empty-content > .rag-personal-empty {
+    flex: 1;
+    min-height: 100%;
+    width: 100%;
+  }
+
+  .chat-empty-content > .chat-empty-title,
+  .rag-personal-empty > :first-child {
+    margin-top: auto;
+  }
+
+  .chat-center-input {
+    margin-top: auto !important;
+    margin-bottom: 0;
+    padding-top: 16px;
+  }
+
   .msg-action-btn {
     width: 34px;
     height: 34px;

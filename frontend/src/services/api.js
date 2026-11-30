@@ -108,6 +108,12 @@ export const getChatHistory = (conversationId = null) =>
 export const deleteChatConversation = (conversationId) =>
   api.delete(`/chat/conversation/${conversationId}`);
 
+/** Sidebar history: [{ id, title, createdAt, updatedAt }] newest first */
+export const getChatConversations = () => api.get('/chat/conversations');
+
+export const renameChatConversation = (conversationId, title) =>
+  api.patch(`/chat/conversation/${conversationId}/title`, { title });
+
 // ============================================================
 // TASKS
 // ============================================================

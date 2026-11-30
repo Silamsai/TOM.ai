@@ -3,11 +3,11 @@ import {
   Search, SquarePen, Image as ImageIcon, ListChecks, LayoutGrid, PanelLeftOpen, PanelLeftClose, Settings, LogOut, LogIn,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { getAllSessions, createSession, deleteSession, setCurrentId, getCurrentId, renameSession } from '../utils/chatSessions';
+import { getAllSessions, createSession, deleteSession, setCurrentId, getCurrentId, renameSession, onSessionsChanged } from '../utils/chatSessions';
 import {
   getGoogleConnectUrl, getUserIntegrations,
   revokeGmailAccess, revokeCalendarAccess, revokeTasksAccess, revokeDriveAccess, revokeAllGoogle,
-  getConnectorStatus, getConnectorConnectUrl, disconnectConnector, deleteChatConversation
+  getConnectorStatus, getConnectorConnectUrl, disconnectConnector, deleteChatConversation, renameChatConversation
 } from '../services/api';
 import { getUser, getGuestProfile, getToken, clearAll } from '../utils/storage';
 import {
@@ -416,8 +416,15 @@ const ChatSidebar = ({ isOpen, onClose, onOpen, onSessionChange, onNewChat, isAu
   }, [userMenuOpen]);
 
   const refresh = () => forceUpdate(n => n + 1);
-  const sessions = getAllSessions();
+
+  // Re-render when chats are created, titled or renamed anywhere in the app.
+  // Deferred so an update that happens during another component's render is safe.
+  useEffect(() => onSessionsChanged(() => setTimeout(() => forceUpdate(n => n + 1), 0)), []);
+
   const currentId = getCurrentId();
+  // Like ChatGPT/Claude: an empty, untitled chat only appears once it has a message (or is open)
+  const sessions = getAllSessions().filter(s =>
+    s.id === currentId || (s.title && s.title !== 'New Chat') || (s.messages && s.messages.length > 0));
 
   const filteredSessions = searchQuery.trim()
     ? sessions.filter(s => s.title?.toLowerCase().includes(searchQuery.toLowerCase()))
@@ -464,7 +471,11 @@ const ChatSidebar = ({ isOpen, onClose, onOpen, onSessionChange, onNewChat, isAu
   };
 
   const handleRenameSubmit = (id) => {
-    if (editTitleText.trim()) { renameSession(id, editTitleText.trim()); refresh(); }
+    const title = editTitleText.trim();
+    if (title) {
+      renameSession(id, title); refresh();
+      if (isAuthenticated) renameChatConversation(id, title).catch(() => { });
+    }
     setEditingSessionId(null);
   };
 

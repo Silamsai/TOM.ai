@@ -2,7 +2,7 @@ const express = require('../config/expressCompat');
 const router = express.Router();
 const ChatHistory = require('../models/ChatHistory');
 const User = require('../models/User');
-const { sendMessage } = require('../services/geminiService');
+const { sendMessage, generateChatTitle } = require('../services/geminiService');
 const authMiddleware = require('../middleware/auth');
 const { rateLimit } = require('../middleware/rateLimit');
 const { ERRORS, MAX_CHAT_HISTORY } = require('../config/constants');
@@ -30,7 +30,20 @@ router.post('/message', rateLimit({ windowMs: 60_000, max: 30, keyPrefix: 'chat'
     if (attachments && attachments.length > 0) {
       payload = { text: message.trim(), attachments };
     }
-    const { response, usage } = await sendMessage(req.userId, payload, user, model, mode || 'standard');
+    // First message of a conversation? Then name the chat (in parallel with the reply).
+    let existingTitle = null;
+    let isFirstMessage = false;
+    if (conversationId) {
+      const first = await ChatHistory.findOne({ userId: req.userId, conversationId }).sort({ timestamp: 1 }).lean();
+      isFirstMessage = !first;
+      existingTitle = first?.conversationTitle || null;
+    }
+    const titlePromise = isFirstMessage ? generateChatTitle(message.trim()) : Promise.resolve(existingTitle);
+
+    const [{ response, usage }, conversationTitle] = await Promise.all([
+      sendMessage(req.userId, payload, user, model, mode || 'standard', conversationId || null),
+      titlePromise,
+    ]);
 
     // Persist conversation to database
     const chat = await ChatHistory.create({
@@ -39,6 +52,7 @@ router.post('/message', rateLimit({ windowMs: 60_000, max: 30, keyPrefix: 'chat'
       claudeResponse: response,
       tokens: { input: usage.input, output: usage.output },
       conversationId: conversationId || null,
+      conversationTitle: conversationTitle || null,
       model: model || 'openai/gpt-oss-120b',
       attachments: attachments || [],
     });
@@ -64,6 +78,8 @@ router.post('/message', rateLimit({ windowMs: 60_000, max: 30, keyPrefix: 'chat'
         timestamp: chat.timestamp,
         tokens: chat.tokens,
         conversationId: chat.conversationId,
+        title: chat.conversationTitle,
+        isNewConversation: isFirstMessage,
       },
     });
   } catch (error) {
@@ -107,6 +123,60 @@ router.get('/history', async (req, res, next) => {
       message: 'Chat history retrieved.',
       data: history.reverse(),
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ============================================================
+// GET /api/chat/conversations — sidebar history list (titles), newest first
+// ============================================================
+router.get('/conversations', async (req, res, next) => {
+  try {
+    const rows = await ChatHistory.find({ userId: req.userId })
+      .sort({ timestamp: -1 })
+      .limit(1000)
+      .select('conversationId conversationTitle userMessage timestamp')
+      .lean();
+
+    const byId = new Map();
+    for (const r of rows) {
+      if (!r.conversationId) continue;
+      let c = byId.get(r.conversationId);
+      if (!c) {
+        c = { id: r.conversationId, title: null, firstMessage: '', updatedAt: r.timestamp, createdAt: r.timestamp };
+        byId.set(r.conversationId, c);
+      }
+      // rows are newest-first, so the last one seen is the earliest message
+      c.createdAt = r.timestamp;
+      c.firstMessage = r.userMessage || c.firstMessage;
+      if (r.conversationTitle) c.title = r.conversationTitle;
+    }
+
+    const conversations = [...byId.values()].map((c) => ({
+      id: c.id,
+      // Older chats saved before titles existed get a title from their first message
+      title: c.title || (c.firstMessage ? c.firstMessage.replace(/\s+/g, ' ').trim().slice(0, 40) : 'New Chat'),
+      createdAt: c.createdAt,
+      updatedAt: c.updatedAt,
+    }));
+
+    res.status(200).json({ success: true, message: 'Conversations retrieved.', data: conversations });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ============================================================
+// PATCH /api/chat/conversation/:conversationId/title — rename a chat
+// ============================================================
+router.patch('/conversation/:conversationId/title', async (req, res, next) => {
+  try {
+    const { conversationId } = req.params;
+    const title = String(req.body?.title || '').trim().slice(0, 100);
+    if (!title) return res.status(400).json({ success: false, message: 'Title is required.' });
+    await ChatHistory.updateMany({ userId: req.userId, conversationId }, { $set: { conversationTitle: title } });
+    res.status(200).json({ success: true, message: 'Conversation renamed.', data: { conversationId, title } });
   } catch (error) {
     next(error);
   }
