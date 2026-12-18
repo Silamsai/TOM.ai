@@ -1,0 +1,138 @@
+/* Voice mode bar, above the chat box */
+.voice-bar {
+  --voice-bg: #161616;
+  --voice-border: rgba(255, 255, 255, 0.12);
+  --voice-text: #ececec;
+  --voice-muted: #a0a0a0;
+  --voice-accent: #ef4444;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--voice-border);
+  border-radius: 18px;
+  background: var(--voice-bg);
+  color: var(--voice-text);
+  text-align: left;
+}
+
+body.light-mode .voice-bar {
+  --voice-bg: #ffffff;
+  --voice-border: rgba(0, 0, 0, 0.14);
+  --voice-text: #1f1f23;
+  --voice-muted: #62626a;
+  --voice-accent: #dc2626;
+}
+
+.voice-orb {
+  --level: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--voice-text);
+  color: var(--voice-bg);
+  cursor: pointer;
+}
+
+.voice-bar.listening .voice-orb {
+  background: var(--voice-accent);
+  color: #ffffff;
+  box-shadow: 0 0 0 calc(2px + var(--level) * 8px) color-mix(in srgb, var(--voice-accent) 30%, transparent);
+  transition: box-shadow 0.08s linear;
+}
+
+.voice-bar.thinking .voice-orb { cursor: default; opacity: 0.7; }
+.voice-bar.thinking .voice-orb svg { animation: voice-spin 0.9s linear infinite; }
+
+@keyframes voice-spin { to { transform: rotate(360deg); } }
+
+.voice-bar-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.voice-bar-text span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--voice-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.voice-language {
+  flex-shrink: 0;
+  max-width: 124px;
+  padding: 6px 8px;
+  border: 1px solid var(--voice-border);
+  border-radius: 10px;
+  background: var(--voice-bg);
+  color: var(--voice-text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.voice-end {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--voice-muted);
+  cursor: pointer;
+}
+
+.voice-end:hover { color: var(--voice-text); background: color-mix(in srgb, var(--voice-text) 10%, transparent); }
+
+.voice-orb:focus-visible,
+.voice-end:focus-visible,
+.voice-language:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* Room at the end of the chat for the bar, so it never covers an approval button */
+.voice-bar-space { flex-shrink: 0; height: 76px; }
+
+/* Buttons in the chat box */
+.chat-input-card .chat-voice-btn-v2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  margin-right: 8px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: none;
+  color: #888;
+  cursor: pointer;
+}
+
+.chat-input-card .chat-voice-btn-v2:hover:not(:disabled) { color: inherit; }
+.chat-input-card .chat-voice-btn-v2:disabled { opacity: 0.5; cursor: default; }
+.chat-input-card .chat-voice-btn-v2.recording { border-color: #ef4444; background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+.chat-input-card .chat-voice-btn-v2.busy svg { animation: voice-spin 0.9s linear infinite; }
+
+@media (max-width: 480px) {
+  .voice-bar { gap: 8px; }
+  .voice-language { max-width: 88px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-bar .voice-orb, .voice-bar.thinking .voice-orb svg, .chat-voice-btn-v2.busy svg { animation: none; transition: none; }
+}

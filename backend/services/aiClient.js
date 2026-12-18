@@ -127,6 +127,7 @@ const embed = async (textOrTexts, retries = 2) => {
 };
 
 module.exports = {
+  getGroqKey,
   groqChat,
   groqComplete,
   embed,

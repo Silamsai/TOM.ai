@@ -225,6 +225,17 @@ export const uploadRagDocument = (formData) =>
     timeout: 120000, // 2 min — indexing takes time for large docs
   });
 
+/** Turn a voice recording into text. language: auto | en | te | hi */
+export const transcribeAudio = (audio, language) => {
+  const form = new FormData();
+  form.append('file', audio, 'voice');
+  form.append('language', language);
+  return api.post('/voice/transcribe', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 45000,
+  });
+};
+
 /** List all documents the user has uploaded to their knowledge base. */
 export const getRagDocuments = () => api.get('/rag/documents');
 

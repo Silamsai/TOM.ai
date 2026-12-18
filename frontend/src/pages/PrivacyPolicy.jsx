@@ -78,6 +78,10 @@ const PrivacyPolicy = () => (
           providers when enabled by an administrator). Those providers process data under their
           own terms and privacy policies, and only as needed to return results to you.
         </p>
+        <p>
+          When you use voice input while signed in, your recording is sent to Groq to be turned into
+          text. We do not store the recording; the text is handled like any other message.
+        </p>
       </section>
 
       <section>

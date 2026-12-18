@@ -82,6 +82,12 @@ Create / list / delete reminder records (alongside task reminder fields).
 
 \*Confirm auth requirements in route file for your deploy.
 
+## Voice — `routes/voice.js`
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| POST | `/api/voice/transcribe` | Yes | Multipart `file` (max 10 MB) and optional `language` (`en`, `te`, `hi`) → `{ text }`. 30 per minute |
+
 ## User — `routes/user.js`
 
 Profile, access flags, storage info, clear chat history, etc.

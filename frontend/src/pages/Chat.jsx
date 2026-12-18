@@ -3,8 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { sendChatMessage, getChatHistory, getChatConversations, uploadRagDocument, getRagDocuments, deleteRagDocument } from '../services/api';
 import ChatMessage from '../components/ChatMessage';
 import ConnectedApps from '../components/ConnectedApps';
+import VoiceBar from '../components/VoiceBar';
 import { getModelLogo } from '../components/icons/ModelLogo';
-import { useConnectedApps } from '../utils/connections';
+import { useConnectedApps, openConnect } from '../utils/connections';
+import { useVoice } from '../hooks/useVoice';
+import { matchVoiceCommand } from '../utils/voiceCommands';
 import AppShell from '../components/layout/AppShell';
 import AnimatedLogo from '../components/three/AnimatedLogo';
 import { getToken, getUser, getGuestProfile } from '../utils/storage';
@@ -27,6 +30,8 @@ import {
   AlertTriangle,
   Mic,
   MicOff,
+  AudioLines,
+  Loader2,
   ChevronDown,
   Upload,
   ImagePlus,
@@ -388,7 +393,7 @@ const Chat = () => {
   const [error, setError] = useState('');
   const [kbOpen, setKbOpen] = useState(false);
 
-  // Speech recording state
+  // Guests dictate with the browser's own speech recognition; signed-in users go through useVoice
   const [isRecording, setIsRecording] = useState(false);
   const recognitionRef = useRef(null);
   const baseInputRef = useRef('');
@@ -450,7 +455,7 @@ const Chat = () => {
         if (e.error === 'not-allowed') {
           setError("Microphone access was denied. Please enable microphone permissions in your browser settings.");
         } else if (e.error === 'network') {
-          setError("Speech recognition network error. Note: The Web Speech API requires an active internet connection to communicate with Google/Browser translation servers. Please check your network connection or use text input.");
+          setError("This browser blocks its built-in speech recognition (Brave does this). Sign in to use tom.ai's own voice input.");
         } else if (e.error !== 'no-speech') {
           setError(`Speech recognition error: ${e.error}`);
         }
@@ -643,20 +648,21 @@ const Chat = () => {
       : m
   )));
 
-  const sendMessage = async (text) => {
+  /** Sends a message. Resolves to { reply, drafts, changes }, or { error } when it could not be answered. */
+  const sendMessage = async (text, { keepInput = false } = {}) => {
     let finalInput = text;
     if (replyingTo) {
       finalInput = `> **Replying to:** ${replyingTo.substring(0, 60).replace(/\n/g, ' ')}...\n\n${text}`;
     }
     const trimmed = finalInput.trim();
-    if ((!trimmed && attachments.length === 0) || loading) return;
+    if ((!trimmed && attachments.length === 0) || loading) return { error: 'Wait for the current reply, then try again.' };
 
     const userMsg = {
       type: 'user', message: trimmed || `[Attached file: ${attachments[0]?.fileName}]`,
       timestamp: new Date().toISOString(), id: `u-${Date.now()}`,
     };
     setMessages(prev => [...prev, userMsg]);
-    setInput('');
+    if (!keepInput) setInput('');
     setReplyingTo(null);
     const sentAttachments = attachments;
     setAttachments([]);
@@ -689,6 +695,7 @@ const Chat = () => {
         replacedDraftIds.forEach(id => patchCard('emailDrafts', id, { status: 'replaced' }));
         replacedChangeIds.forEach(id => patchCard('githubChanges', id, { status: 'replaced' }));
         setMessages(prev => [...prev, botMsg]);
+        return { reply: botText, drafts: emailDrafts, changes: githubChanges };
       } else {
         botText = await generateGuestResponse(trimmed, selectedModel);
         const botMsg = { type: 'bot', message: botText, timestamp: new Date().toISOString(), id: `b-${Date.now()}` };
@@ -697,6 +704,7 @@ const Chat = () => {
         const session = getSession(sessionId);
         if (session && session.messages.length <= 2) updateSessionTitle(sessionId, trimmed);
         setMessages(prev => [...prev, botMsg]);
+        return { reply: botText };
       }
     } catch (err) {
       const errMsg = err.response?.data?.message || 'Failed to get response. Please try again.';
@@ -705,6 +713,7 @@ const Chat = () => {
       if (placeholderTitle && getSession(sessionId)?.title === placeholderTitle) {
         setSessionTitle(sessionId, 'New Chat', { touch: false });
       }
+      return { error: errMsg };
     } finally {
       setLoading(false);
     }
@@ -729,12 +738,44 @@ const Chat = () => {
     setInput('');
   };
 
+  /* ── Voice ── */
+  /** One spoken message: run it as an app command, or send it to the AI and return what to say back. */
+  const handleSpoken = async (text) => {
+    switch (matchVoiceCommand(text)) {
+      case 'exit': return { exit: true };
+      case 'newChat': handleNewChat(createSession(chatMode)); return { speak: 'New chat started.' };
+      case 'tasks': navigate('/todos'); return { exit: true };
+      case 'settings': navigate('/settings'); return { exit: true };
+      case 'images': navigate('/image-gen'); return { exit: true };
+      case 'connect': openConnect(); return { exit: true };
+      default:
+    }
+    const { reply, drafts, changes, error: failed } = await sendMessage(text, { keepInput: true });
+    if (failed) return { error: failed };
+    // Voice can only prepare these; sending always takes a click on the card
+    if (drafts?.length) return { speak: 'The email is ready on your screen. Check it, then press Send.' };
+    if (changes?.length) return { speak: 'The code changes are ready on your screen. Check them, then press Create pull request.' };
+    return { speak: reply };
+  };
+
+  const voice = useVoice({
+    onDictated: (text) => setInput(prev => (prev.trim() ? `${prev.trimEnd()} ${text}` : text)),
+    onSpoken: handleSpoken,
+  });
+
+  // The voice bar covers the end of the chat, so move the last message (and its buttons) above it
+  const voiceOn = voice.phase !== 'off';
+  useEffect(() => { if (voiceOn) scrollToBottom(); }, [voiceOn, scrollToBottom]);
+
   const showEmpty = messages.length === 0 && !loading;
 
   const firstName = ((getUser()?.name || getGuestProfile()?.name || '').trim().split(/\s+/)[0]) || '';
 
   /* ── Shared input bar ── */
   const renderInputBar = () => {
+    const micOn = isRecording || voice.dictation === 'recording';
+    const micLabel = voice.dictation === 'transcribing' ? 'Writing what you said' : micOn ? 'Stop recording' : 'Dictate a message';
+    const MicIcon = voice.dictation === 'transcribing' ? Loader2 : micOn ? MicOff : Mic;
     const currentModelObj = availableModels.find(m => m.id === selectedModel) || availableModels[0] || DEFAULT_MODELS[0];
 
     return (
@@ -745,6 +786,13 @@ const Chat = () => {
             {error}
           </div>
         )}
+        {voice.error && (
+          <div className="alert alert-error" role="alert" style={{ margin: '0 0 10px', borderRadius: '12px', textAlign: 'left' }}>
+            <AlertTriangle size={14} style={{ marginRight: 6, verticalAlign: 'middle' }} />
+            {voice.error}
+          </div>
+        )}
+        {voiceOn && <VoiceBar voice={voice} />}
         {replyingTo && (
           <div className="reply-preview-box" style={{ background: '#12121a', padding: '8px 14px', borderRadius: '16px 16px 0 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
             <span style={{ fontSize: '12px', color: '#a5f3fc', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -925,32 +973,31 @@ const Chat = () => {
 
               <div className="chat-input-spacer" style={{ flex: 1 }} />
 
-              {/* Speech-to-Text Voice Recording Button */}
-              <button
-                className={`chat-voice-btn-v2 ${isRecording ? 'recording' : ''}`}
-                onClick={toggleRecording}
-                disabled={loading}
-                title={isRecording ? "Stop recording voice" : "Record voice"}
-                aria-label={isRecording ? "Stop recording voice" : "Record voice"}
-                type="button"
-                style={{
-                  marginRight: '8px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: isRecording ? 'rgba(239, 68, 68, 0.2)' : 'none',
-                  color: isRecording ? '#ef4444' : '#888',
-                  border: isRecording ? '1px solid #ef4444' : 'none',
-                  borderRadius: '50%',
-                  width: '32px',
-                  height: '32px',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                  padding: 0
-                }}
-              >
-                {isRecording ? <MicOff size={16} /> : <Mic size={16} />}
-              </button>
+              {/* Voice: dictate into the box, or talk hands-free */}
+              {!voiceOn && (
+                <button
+                  className={`chat-voice-btn-v2 ${micOn ? 'recording' : ''} ${voice.dictation === 'transcribing' ? 'busy' : ''}`}
+                  onClick={token ? voice.toggleDictation : toggleRecording}
+                  disabled={voice.dictation === 'transcribing' || (loading && !micOn)}
+                  title={micLabel}
+                  aria-label={micLabel}
+                  type="button"
+                >
+                  <MicIcon size={16} />
+                </button>
+              )}
+              {token && !voiceOn && (
+                <button
+                  className="chat-voice-btn-v2"
+                  onClick={voice.startVoiceMode}
+                  disabled={loading || voice.dictation !== 'off'}
+                  title="Talk with tom.ai"
+                  aria-label="Start voice mode"
+                  type="button"
+                >
+                  <AudioLines size={16} />
+                </button>
+              )}
 
               {/* Send button */}
               <button
@@ -1117,7 +1164,7 @@ const Chat = () => {
                   </div>
                 </div>
               )}
-              <div ref={messagesEndRef} />
+              <div ref={messagesEndRef} className={voiceOn ? 'voice-bar-space' : undefined} />
             </div>
 
             <div className="chat-bottom-input">

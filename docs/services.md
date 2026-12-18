@@ -28,6 +28,14 @@ Business logic lives under `backend/services/`. Routes call these modules.
 
 **Used by:** `routes/rag.js`, chat path inside `geminiService`.
 
+## `voiceService.js`
+
+**Role:** Speech to text with Groq Whisper (uses `GROQ_API_KEY`). Recordings are not stored.
+
+Replies are read aloud in the browser (`frontend/src/utils/speech.js`) with the voices installed on the user's device.
+
+**Used by:** `routes/voice.js`.
+
 ## `googleAuthService.js`
 
 **Role:** Google OAuth helpers for **sign-in**.
