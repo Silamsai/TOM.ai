@@ -13,6 +13,7 @@ import {
 import { IconBolt } from '../icons/UiIcons';
 import ChatSidebar, { ConnectModal } from '../ChatSidebar';
 import { getToken, getUser, getGuestProfile, getTheme, setTheme as saveTheme, clearAll } from '../../utils/storage';
+import { onOpenConnect } from '../../utils/connections';
 import CatLogo from '../CatLogo';
 
 const TABS = [
@@ -72,6 +73,9 @@ const AppShell = ({
     else document.body.classList.remove('light-mode');
     saveTheme(theme);
   }, [theme]);
+
+  // Lets the chat bar open the Connect window
+  useEffect(() => onOpenConnect(() => setConnectOpen(true)), []);
 
   useEffect(() => {
     const onOutside = (event) => {

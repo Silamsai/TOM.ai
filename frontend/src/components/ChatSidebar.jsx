@@ -14,26 +14,12 @@ import {
   IconTrash, IconClose, IconPencil,
   IconConnect, IconPlug, IconLock, IconCheck, IconLoader,
 } from './icons/UiIcons';
-import { SiGmail, SiGooglecalendar, SiGoogletasks, SiGoogledrive, SiNotion, SiGithub } from 'react-icons/si';
-import { FaSlack } from 'react-icons/fa';
 import { FcGoogle } from 'react-icons/fc';
+import { GOOGLE_APPS, THIRD_PARTY_APPS } from '../config/apps';
+import { notifyConnectionsChanged } from '../utils/connections';
 import '../styles/sidebar.css';
+import '../styles/connected-apps.css';
 import CatLogo from './CatLogo';
-
-/* ── Google Services (one Google OAuth grants all of these) ── */
-const GOOGLE_APPS = [
-  { id: 'gmail', name: 'Gmail', desc: 'Read & search your emails', service: 'gmail', Icon: SiGmail, color: '#EA4335' },
-  { id: 'calendar', name: 'Google Calendar', desc: 'Read & create calendar events', service: 'calendar', Icon: SiGooglecalendar, color: '#4285F4' },
-  { id: 'tasks', name: 'Google Tasks', desc: 'Manage your task lists', service: 'tasks', Icon: SiGoogletasks, color: '#2684FC' },
-  { id: 'drive', name: 'Google Drive', desc: 'Search & read your Docs, Sheets and files', service: 'drive', Icon: SiGoogledrive, color: '#1FA463' },
-];
-
-/* ── Third-party connectors (each has its own OAuth consent) ── */
-const THIRD_PARTY_APPS = [
-  { id: 'github', name: 'GitHub', desc: 'Repos, issues, PRs & code (read-only)', Icon: SiGithub, color: '#181717' },
-  { id: 'notion', name: 'Notion', desc: 'Search & read the pages you share', Icon: SiNotion, color: '#000000' },
-  { id: 'slack', name: 'Slack', desc: 'Search & read channel messages', Icon: FaSlack, color: '#4A154B' },
-];
 
 const matchesSearch = (app, q) => {
   if (!q) return true;
@@ -45,6 +31,7 @@ const matchesSearch = (app, q) => {
 export const ConnectModal = ({ onClose }) => {
   const isAuthenticated = !!getToken();
   const [integrations, setIntegrations] = useState({ gmail: false, calendar: false, tasks: false, drive: false });
+  const [gmailCanSend, setGmailCanSend] = useState(false);
   const [connectors, setConnectors] = useState({});
   const [loadingStatus, setLoadingStatus] = useState(true);
   const [connecting, setConnecting] = useState(null);   // 'google' | connector id
@@ -62,6 +49,7 @@ export const ConnectModal = ({ onClose }) => {
         .then(res => {
           const d = res.data?.data?.integrations;
           if (d) {
+            setGmailCanSend(!!d.gmail?.canSend);
             setIntegrations({
               gmail: !!d.gmail?.connected,
               calendar: !!d.calendar?.connected,
@@ -119,6 +107,7 @@ export const ConnectModal = ({ onClose }) => {
     try {
       await revokeMap[serviceKey]();
       setIntegrations(prev => ({ ...prev, [serviceKey]: false }));
+      notifyConnectionsChanged();
     } catch {
       setNotice('Failed to disconnect. Please try again.');
     } finally {
@@ -130,6 +119,7 @@ export const ConnectModal = ({ onClose }) => {
     setDisconnecting('all');
     try {
       await revokeAllGoogle();
+      notifyConnectionsChanged();
       setIntegrations({ gmail: false, calendar: false, tasks: false, drive: false });
     } catch {
       setNotice('Failed to disconnect. Please try again.');
@@ -164,6 +154,7 @@ export const ConnectModal = ({ onClose }) => {
     setDisconnecting(app.id);
     try {
       await disconnectConnector(app.id);
+      notifyConnectionsChanged();
       setConnectors(prev => ({ ...prev, [app.id]: { ...(prev[app.id] || {}), connected: false, account: null } }));
     } catch {
       setNotice(`Failed to disconnect ${app.name}. Please try again.`);
@@ -171,6 +162,22 @@ export const ConnectModal = ({ onClose }) => {
       setDisconnecting(null);
     }
   };
+
+  /* Connected app: status plus a separate Disconnect button */
+  const renderConnected = (name, isBusy, onDisconnect) => (
+    <div className="mcp-app-actions">
+      <span className="mcp-status-connected"><IconCheck size={12} /> Connected</span>
+      <button
+        type="button"
+        className="mcp-connect-btn mcp-disconnect-btn"
+        onClick={onDisconnect}
+        disabled={isBusy}
+        aria-label={`Disconnect ${name}`}
+      >
+        {isBusy ? 'Disconnecting…' : 'Disconnect'}
+      </button>
+    </div>
+  );
 
   const renderAppIcon = (app) => {
     const BrandIcon = app.Icon || IconPlug;
@@ -197,7 +204,7 @@ export const ConnectModal = ({ onClose }) => {
         </div>
 
         <p className="mcp-desc">
-          Link your apps to tom.ai. You choose what each app shares, access is read-only, and the assistant only looks things up when you ask.
+          Link your apps to tom.ai. You choose what each app shares, and the assistant only uses them when you ask. Emails and code changes go out only when you approve them.
         </p>
 
         <div className="mcp-search">
@@ -278,18 +285,14 @@ export const ConnectModal = ({ onClose }) => {
                         <div className="mcp-app-info">
                           <span className="mcp-app-name">{app.name}</span>
                           <div className="mcp-app-desc">{app.desc}</div>
+                          {app.id === 'gmail' && isConn && !gmailCanSend && (
+                            <button type="button" className="mcp-allow-link" onClick={handleConnectGoogle} disabled={connecting === 'google'} title="Reconnect Google to let tom.ai send emails you approve">
+                              Allow sending
+                            </button>
+                          )}
                         </div>
                         {isConn ? (
-                          <button
-                            className="mcp-connect-btn connected"
-                            onClick={() => handleDisconnect(app.service)}
-                            disabled={isDisc}
-                            title="Click to disconnect"
-                          >
-                            <span className="mcp-btn-inner">
-                              {isDisc ? <><IconLoader size={12} /> …</> : <><IconCheck size={12} /> Connected</>}
-                            </span>
-                          </button>
+                          renderConnected(app.name, isDisc, () => handleDisconnect(app.service))
                         ) : (
                           <button
                             className="mcp-connect-btn"
@@ -332,18 +335,14 @@ export const ConnectModal = ({ onClose }) => {
                           <div className="mcp-app-desc">
                             {isConn && st.account ? `Connected as ${st.account}` : app.desc}
                           </div>
+                          {isConn && st.editAvailable && !st.canEdit && (
+                            <button type="button" className="mcp-allow-link" onClick={() => handleConnectConnector(app)} disabled={isBusy} title="Reconnect GitHub to let tom.ai open pull requests you approve">
+                              Allow edits
+                            </button>
+                          )}
                         </div>
                         {isConn ? (
-                          <button
-                            className="mcp-connect-btn connected"
-                            onClick={() => handleDisconnectConnector(app)}
-                            disabled={isBusy}
-                            title="Click to disconnect"
-                          >
-                            <span className="mcp-btn-inner">
-                              {isBusy ? <><IconLoader size={12} /> …</> : <><IconCheck size={12} /> Connected</>}
-                            </span>
-                          </button>
+                          renderConnected(app.name, isBusy, () => handleDisconnectConnector(app))
                         ) : (
                           <button
                             className={`mcp-connect-btn ${notConfigured ? 'mcp-btn-disabled' : ''}`}
@@ -371,7 +370,7 @@ export const ConnectModal = ({ onClose }) => {
 
         <p className="mcp-note">
           <IconLock size={12} />
-          <span>Connections stay on your account. tom.ai only reads what you approve, and you can disconnect anytime.</span>
+          <span>Connections stay on your account. tom.ai only uses what you approve, and you can disconnect anytime.</span>
         </p>
       </div>
     </div>

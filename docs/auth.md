@@ -17,7 +17,7 @@ flowchart TD
 
 ## Email signup
 
-1. `POST /api/auth/signup-send-otp` with email → OTP stored in `TempOTP`, emailed via SendGrid/Resend.
+1. `POST /api/auth/signup-send-otp` with email → OTP stored in `TempOTP`, emailed via Gmail/SendGrid.
 2. User enters OTP + password (+ name).
 3. `POST /api/auth/signup-verify-otp` → user created, password hashed with **bcrypt**, **JWT** returned (7d).
 

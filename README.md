@@ -40,7 +40,7 @@ Full technical docs live in **[`docs/`](./docs/README.md)**:
 - Personal documents are chunked, embedded, and stored in Postgres (Neon) for RAG
 
 ### Email and scheduled jobs
-- Email via SendGrid or Resend
+- Email via Gmail (SMTP) or SendGrid
 - Worker cron triggers in `backend/wrangler.toml`
 - Reminder and cleanup jobs in `backend/services/cronJobs.js`
 

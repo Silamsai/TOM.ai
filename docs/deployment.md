@@ -23,8 +23,8 @@ npx wrangler secret put GOOGLE_CLIENT_ID
 npx wrangler secret put GOOGLE_CLIENT_SECRET
 npx wrangler secret put GROQ_API_KEY
 npx wrangler secret put ADMIN_PASSWORD
-npx wrangler secret put RESEND_API_KEY
-npx wrangler secret put RESEND_FROM
+npx wrangler secret put GMAIL_USER
+npx wrangler secret put GMAIL_APP_PASSWORD
 ```
 
 Optional:

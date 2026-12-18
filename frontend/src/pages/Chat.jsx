@@ -2,6 +2,9 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { sendChatMessage, getChatHistory, getChatConversations, uploadRagDocument, getRagDocuments, deleteRagDocument } from '../services/api';
 import ChatMessage from '../components/ChatMessage';
+import ConnectedApps from '../components/ConnectedApps';
+import { getModelLogo } from '../components/icons/ModelLogo';
+import { useConnectedApps } from '../utils/connections';
 import AppShell from '../components/layout/AppShell';
 import AnimatedLogo from '../components/three/AnimatedLogo';
 import { getToken, getUser, getGuestProfile } from '../utils/storage';
@@ -95,7 +98,7 @@ const STARTERS = [
 ];
 
 const renderModelProviderIcon = (m, size = 13) => {
-  // Prefer model-specific icon, then provider icon
+  // An image set by the admin, then the maker's logo, then a generic icon
   const raw = (m.icon || m.providerIcon || '').toString().trim();
 
   if (raw.startsWith('<svg')) {
@@ -116,7 +119,7 @@ const renderModelProviderIcon = (m, size = 13) => {
     );
   }
 
-  return getModelIcon(raw || 'cpu', size);
+  return getModelLogo(m.id, size) || getModelIcon(raw || 'cpu', size);
 };
 
 const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
@@ -373,6 +376,7 @@ const KnowledgeBasePanel = ({ onClose, onUploadSuccess }) => {
 const Chat = () => {
   const navigate = useNavigate();
   const token = getToken();
+  const connectedApps = useConnectedApps(!!token);
   // Chat mode: 'standard' | 'personal'
   const [chatMode, setChatMode] = useState(() => localStorage.getItem('tom_chat_mode') || 'standard');
   const [sessionId, setSessionId] = useState(() => getOrCreateCurrentSession().id);
@@ -607,7 +611,7 @@ const Chat = () => {
           const history = res.data.data || [];
           const mapped = history.flatMap(item => [
             { type: 'user', message: item.userMessage, timestamp: item.timestamp, id: `u-${item.messageId}`, attachments: item.attachments },
-            { type: 'bot', message: item.claudeResponse, timestamp: item.timestamp, id: `b-${item.messageId}` },
+            { type: 'bot', message: item.claudeResponse, timestamp: item.timestamp, id: `b-${item.messageId}`, emailDrafts: item.emailDrafts, githubChanges: item.githubChanges },
           ]);
           setMessages(mapped);
         } catch { setMessages([]); }
@@ -631,6 +635,13 @@ const Chat = () => {
     setError('');
     setInput('');
   };
+
+  /* Update one approval card in place (sent, edited, cancelled, replaced). list: 'emailDrafts' | 'githubChanges' */
+  const patchCard = (list, id, patch) => setMessages(prev => prev.map(m => (
+    m[list]?.some(d => d.id === id)
+      ? { ...m, [list]: m[list].map(d => (d.id === id ? { ...d, ...patch } : d)) }
+      : m
+  )));
 
   const sendMessage = async (text) => {
     let finalInput = text;
@@ -667,14 +678,16 @@ const Chat = () => {
           trimmed || `Please review the attached file: ${sentAttachments[0]?.fileName}`,
           sentAttachments, sessionId, selectedModel, chatMode
         );
-        const { botResponse, timestamp, title, isNewConversation } = res.data.data;
+        const { botResponse, timestamp, title, isNewConversation, emailDrafts, githubChanges, replacedDraftIds = [], replacedChangeIds = [] } = res.data.data;
         botText = botResponse;
         // Replace the placeholder with the AI-generated title (unless the user renamed it meanwhile)
         const current = getSession(sessionId);
         const userRenamed = placeholderTitle && current && current.title !== placeholderTitle;
         if (title && isNewConversation && !userRenamed) setSessionTitle(sessionId, title);
         else setSessionTitle(sessionId, null); // just move it to the top of the history
-        const botMsg = { type: 'bot', message: botText, timestamp, id: `b-${Date.now()}` };
+        const botMsg = { type: 'bot', message: botText, timestamp, id: `b-${Date.now()}`, emailDrafts, githubChanges };
+        replacedDraftIds.forEach(id => patchCard('emailDrafts', id, { status: 'replaced' }));
+        replacedChangeIds.forEach(id => patchCard('githubChanges', id, { status: 'replaced' }));
         setMessages(prev => [...prev, botMsg]);
       } else {
         botText = await generateGuestResponse(trimmed, selectedModel);
@@ -864,13 +877,9 @@ const Chat = () => {
                     type="button"
                     title="Choose AI Model"
                   >
-                    {currentModelObj.providerIcon ? (
-                      <span style={{ marginRight: '6px', display: 'inline-flex', alignItems: 'center' }}>
-                        {renderModelProviderIcon(currentModelObj, 12)}
-                      </span>
-                    ) : (
-                      <span className="chat-model-dot" style={{ backgroundColor: currentModelObj.color, boxShadow: `0 0 5px ${currentModelObj.color}` }} />
-                    )}
+                    <span style={{ marginRight: '4px', display: 'inline-flex', alignItems: 'center' }}>
+                      {renderModelProviderIcon(currentModelObj, 14)}
+                    </span>
                     <span>{currentModelObj.shortName}</span>
                     <ChevronDown size={9} style={{ marginLeft: '1px', transform: showModelDropdown ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
                   </button>
@@ -910,6 +919,9 @@ const Chat = () => {
                   )}
                 </div>
               )}
+
+              {/* Connected apps (Personal mode answers from documents only) */}
+              {chatMode !== 'personal' && <ConnectedApps apps={connectedApps} />}
 
               <div className="chat-input-spacer" style={{ flex: 1 }} />
 
@@ -1090,6 +1102,10 @@ const Chat = () => {
                   timestamp={msg.timestamp}
                   onReply={setReplyingTo}
                   attachments={msg.attachments}
+                  emailDrafts={msg.emailDrafts}
+                  onDraftChange={d => patchCard('emailDrafts', d.id, d)}
+                  githubChanges={msg.githubChanges}
+                  onGithubChange={c => patchCard('githubChanges', c.id, c)}
                 />
               ))}
               {loading && (

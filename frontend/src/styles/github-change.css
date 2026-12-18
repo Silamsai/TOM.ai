@@ -1,0 +1,89 @@
+/* GitHub change card: adds a diff view to the email draft card styles */
+.gh-change {
+  --gh-add-bg: rgba(74, 222, 128, 0.13);
+  --gh-del-bg: rgba(248, 113, 113, 0.13);
+  width: 760px;
+}
+
+body.light-mode .gh-change {
+  --gh-add-bg: #e6f6ea;
+  --gh-del-bg: #fdebea;
+}
+
+.gh-repo { overflow-wrap: anywhere; }
+
+.gh-summary {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--ed-border);
+  overflow-wrap: anywhere;
+}
+
+.gh-summary p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.gh-target {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--ed-muted);
+}
+
+.gh-file { border-bottom: 1px solid var(--ed-border); }
+.gh-file:last-child { border-bottom: 0; }
+
+.gh-file summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.gh-file summary::before {
+  content: '▸';
+  color: var(--ed-muted);
+}
+
+.gh-file[open] summary::before { content: '▾'; }
+.gh-file summary::-webkit-details-marker { display: none; }
+
+.gh-file-path {
+  margin-right: auto;
+  font-family: ui-monospace, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.gh-file-action { font-size: 12px; color: var(--ed-muted); }
+.gh-add { color: var(--ed-ok); }
+.gh-del { color: var(--ed-error); }
+
+.gh-diff {
+  margin: 0;
+  padding: 6px 0;
+  max-height: 420px;
+  overflow: auto;
+  border-top: 1px solid var(--ed-border);
+  background: var(--ed-field);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  tab-size: 4;
+}
+
+.gh-line {
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 14px;
+  white-space: pre;
+}
+
+.gh-line.add { background: var(--gh-add-bg); }
+.gh-line.del { background: var(--gh-del-bg); }
+.gh-line.hunk { color: var(--ed-muted); }
+
+.gh-change a.email-draft-btn { text-decoration: none; }

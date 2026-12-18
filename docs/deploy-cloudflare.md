@@ -12,13 +12,13 @@ Follow these steps to deploy the TOM.ai backend server to Cloudflare:
    npx wrangler secret put GOOGLE_CLIENT_SECRET
    npx wrangler secret put GROQ_API_KEY
    npx wrangler secret put ADMIN_PASSWORD
-   npx wrangler secret put SENDGRID_API_KEY
-   npx wrangler secret put RESEND_API_KEY
+   npx wrangler secret put GMAIL_USER
+   npx wrangler secret put GMAIL_APP_PASSWORD
    ```
 
    Optional but commonly useful vars:
    ```bash
-   npx wrangler secret put RESEND_FROM
+   npx wrangler secret put SENDGRID_API_KEY
    ```
 
 2. **Set Worker vars**

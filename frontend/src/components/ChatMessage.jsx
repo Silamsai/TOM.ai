@@ -5,6 +5,8 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import '../styles/components.css';
 import { jsPDF } from 'jspdf';
+import EmailDraftCard from './EmailDraftCard';
+import GithubChangeCard from './GithubChangeCard';
 
 const CodeBlock = ({ lang, code }) => {
   const [copied, setCopied] = React.useState(false);
@@ -131,7 +133,7 @@ const renderAttachments = (attachments) => {
   );
 };
 
-const ChatMessage = ({ message, type, timestamp, onReply, attachments }) => {
+const ChatMessage = ({ message, type, timestamp, onReply, attachments, emailDrafts, onDraftChange, githubChanges, onGithubChange }) => {
   const [copied, setCopied] = React.useState(false);
   const [lightboxUrl, setLightboxUrl] = React.useState(null);
 
@@ -219,6 +221,8 @@ const ChatMessage = ({ message, type, timestamp, onReply, attachments }) => {
             {renderAttachments(attachments)}
           </div>
         )}
+        {(emailDrafts || []).map(d => <EmailDraftCard key={d.id} draft={d} onChange={onDraftChange} />)}
+        {(githubChanges || []).map(c => <GithubChangeCard key={c.id} change={c} onChange={onGithubChange} />)}
 
         <div className="message-actions">
           <button type="button" className="msg-action-btn" onClick={handleCopy} title={copied ? 'Copied' : 'Copy'} aria-label="Copy message">

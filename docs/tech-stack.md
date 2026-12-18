@@ -30,7 +30,7 @@ What each technology is used for in TOM.ai.
 | Groq API (OpenAI-compatible) | REST | Chat, tool calling, prompt enhance |
 | Cloudflare Workers AI | `[ai]` binding | RAG embeddings |
 | Axios | 1.x | Google OAuth / OpenAI / Anthropic / SendGrid HTTP |
-| Resend | 6.x | Transactional email (fallback/primary) |
+| Nodemailer | 10.x | Transactional email through Gmail SMTP |
 | pdf-parse | 1.x | Extract text from uploaded PDFs |
 | Wrangler | 4.x | `dev` and `deploy` |
 
@@ -62,7 +62,7 @@ What each technology is used for in TOM.ai.
 |------------|----------|
 | Pollinations.ai | Image generation endpoint used by `/api/image` |
 | SendGrid | Preferred email transport when key present |
-| Resend | Email fallback / alternative |
+| Gmail SMTP | Transactional email |
 
 ## Why this mix
 

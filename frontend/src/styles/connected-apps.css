@@ -1,0 +1,88 @@
+/* Connected app logos in the chat bar, after the model picker */
+.connected-apps {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 3px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.connected-apps:hover { background: rgba(255, 255, 255, 0.08); }
+body.light-mode .connected-apps:hover { background: rgba(0, 0, 0, 0.06); }
+
+.connected-apps:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+/* White tile, like the Connect window, so dark logos stay visible on a dark page */
+.connected-app-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+}
+
+.connected-apps-more {
+  padding: 0 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* ── Connect window: status + actions ── */
+.mcp-app-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mcp-status-connected {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6ee7b7;
+  white-space: nowrap;
+}
+
+body.light-mode .mcp-status-connected { color: #047857; }
+
+.mcp-connect-btn.mcp-disconnect-btn:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+}
+
+body.light-mode .mcp-connect-btn.mcp-disconnect-btn:hover:not(:disabled) { color: #b91c1c; }
+
+.mcp-allow-link {
+  margin-top: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #93c5fd;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mcp-allow-link:hover { text-decoration: underline; }
+body.light-mode .mcp-allow-link { color: #1a5fd0; }
+
+@media (max-width: 480px) {
+  .mcp-app-actions { flex-direction: column; align-items: flex-end; gap: 5px; }
+}

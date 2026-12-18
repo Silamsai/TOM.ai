@@ -40,12 +40,12 @@ Business logic lives under `backend/services/`. Routes call these modules.
 
 ## `emailService.js`
 
-**Role:** Transactional email on Workers (no SMTP).
+**Role:** Transactional email. Designs live in `emailTemplates.js`.
 
 Priority:
 
-1. SendGrid (if `SENDGRID_API_KEY`)
-2. Resend (if `RESEND_API_KEY`)
+1. Gmail SMTP (if `GMAIL_USER` and `GMAIL_APP_PASSWORD`)
+2. SendGrid (if `SENDGRID_API_KEY`)
 3. Fail gracefully / log if neither is configured
 
 **Sends:** signup OTP, password reset OTP, confirmations, task created, task reminders.

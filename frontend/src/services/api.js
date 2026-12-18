@@ -153,6 +153,13 @@ export const deleteReminder = (id) =>
 export const fetchGmailEmails = (query = '', max = 10) =>
   api.get('/gmail/emails', { params: { q: query, max } });
 
+/** Drafts written by the AI. content = { to, cc, subject, body } exactly as shown to the user */
+export const sendEmailDraft = (id, content) => api.post(`/gmail/drafts/${id}/send`, content);
+
+export const updateEmailDraft = (id, content) => api.patch(`/gmail/drafts/${id}`, content);
+
+export const cancelEmailDraft = (id) => api.post(`/gmail/drafts/${id}/cancel`);
+
 // ============================================================
 // ADMIN / MCP
 // ============================================================
@@ -196,6 +203,13 @@ export const completeConnectorCallback = (id, code, state) =>
   api.post(`/connectors/${id}/callback`, { code, state, redirectUri: CONNECTOR_CALLBACK_URL });
 
 export const disconnectConnector = (id) => api.post(`/connectors/${id}/disconnect`);
+
+/** Code changes prepared by the AI. text = { title, description } of the pull request */
+export const approveGithubChange = (id, text) => api.post(`/github/changes/${id}/approve`, text);
+
+export const updateGithubChange = (id, text) => api.patch(`/github/changes/${id}`, text);
+
+export const cancelGithubChange = (id) => api.post(`/github/changes/${id}/cancel`);
 
 // ============================================================
 // RAG — Personal Knowledge Base

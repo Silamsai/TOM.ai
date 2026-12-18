@@ -11,7 +11,7 @@ flowchart LR
   Groq[Groq]
   Google[Google OAuth APIs]
   Poll[Pollinations Image API]
-  Email[SendGrid or Resend]
+  Email[Gmail or SendGrid]
 
   User --> FE
   FE -->|HTTPS JSON JWT| API

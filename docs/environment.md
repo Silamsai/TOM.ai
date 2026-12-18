@@ -15,9 +15,9 @@
 | `FRONTEND_URL` | Recommended | CORS allowlist origin |
 | `ADMIN_PASSWORD` | For admin | Enables admin login |
 | `ADMIN_USERNAME` | No | Default `admin@tomai.com` |
-| `RESEND_API_KEY` | For email | Mail transport (OTP, task alerts, reminders) |
-| `RESEND_FROM` | With Resend | From address; `TOM.AI <onboarding@resend.dev>` until you verify a domain |
-| `SENDGRID_API_KEY` | Optional | Alternative mail transport (used first if set) |
+| `GMAIL_USER` | For email | Gmail address that sends OTPs, task alerts and reminders |
+| `GMAIL_APP_PASSWORD` | For email | App password for that account ([create one](https://myaccount.google.com/apppasswords); needs 2-Step Verification) |
+| `SENDGRID_API_KEY` | Optional | Alternative mail transport (used only if Gmail is not set) |
 | `OPENAI_API_KEY` | Optional | Enable `gpt-*` models |
 | `ANTHROPIC_API_KEY` | Optional | Enable `claude-*` models |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | For GitHub | GitHub OAuth App — enables the GitHub connector (optional `GITHUB_SCOPES`, default `read:user read:org`; add `repo` for private repos) |
@@ -55,8 +55,8 @@ See [Custom assets](./assets.md) for asset-related env flags.
 DATABASE_URL=postgresql://user:password@ep-xxxx-pooler.region.aws.neon.tech/neondb?sslmode=require
 JWT_SECRET=long-random-string
 GROQ_API_KEY=gsk_...
-RESEND_API_KEY=re_...
-RESEND_FROM=TOM.AI <onboarding@resend.dev>
+GMAIL_USER=you@gmail.com
+GMAIL_APP_PASSWORD=abcdefghijklmnop
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 GOOGLE_SIGNIN_REDIRECT_URI=http://localhost:3000/auth/google/callback
