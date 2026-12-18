@@ -2,7 +2,11 @@ const express = require('../config/expressCompat');
 const router = express.Router();
 const ChatHistory = require('../models/ChatHistory');
 const User = require('../models/User');
+const EmailDraft = require('../models/EmailDraft');
+const GithubChange = require('../models/GithubChange');
 const { sendMessage, generateChatTitle } = require('../services/geminiService');
+const { saveDrafts, publicDraft } = require('../services/gmailService');
+const { saveChanges, publicChange } = require('../services/githubEditService');
 const { isAbusive } = require('../services/conduct');
 const authMiddleware = require('../middleware/auth');
 const { rateLimit } = require('../middleware/rateLimit');
@@ -41,7 +45,7 @@ router.post('/message', rateLimit({ windowMs: 60_000, max: 30, keyPrefix: 'chat'
     }
     const titlePromise = isFirstMessage ? generateChatTitle(message.trim()) : Promise.resolve(existingTitle);
 
-    const [{ response, usage }, conversationTitle] = await Promise.all([
+    const [{ response, usage, emailDrafts, githubChanges }, conversationTitle] = await Promise.all([
       sendMessage(req.userId, payload, user, model, mode || 'standard', conversationId || null),
       titlePromise,
     ]);
@@ -57,6 +61,11 @@ router.post('/message', rateLimit({ windowMs: 60_000, max: 30, keyPrefix: 'chat'
       model: model || 'openai/gpt-oss-120b',
       attachments: attachments || [],
     });
+
+    // Emails the AI wrote: stored as pending until the user clicks Send
+    const { drafts, replacedIds } = await saveDrafts(req.userId, chat.conversationId, chat.messageId, emailDrafts);
+    // Code changes the AI prepared: stored as pending until the user approves them
+    const { changes, replacedIds: replacedChangeIds } = await saveChanges(req.userId, chat.conversationId, chat.messageId, githubChanges);
 
     // Index chat in RAG Vector Store (skip abusive exchanges so they never resurface as "context")
     if (!isAbusive(message.trim())) try {
@@ -81,6 +90,10 @@ router.post('/message', rateLimit({ windowMs: 60_000, max: 30, keyPrefix: 'chat'
         conversationId: chat.conversationId,
         title: chat.conversationTitle,
         isNewConversation: isFirstMessage,
+        emailDrafts: drafts,
+        replacedDraftIds: replacedIds,
+        githubChanges: changes,
+        replacedChangeIds,
       },
     });
   } catch (error) {
@@ -117,6 +130,17 @@ router.get('/history', async (req, res, next) => {
       .sort({ timestamp: -1 })
       .limit(MAX_CHAT_HISTORY)
       .lean();
+
+    // Attach email drafts and GitHub changes with their current status (pending, sent, ...)
+    const messageIds = history.map((h) => h.messageId).filter(Boolean);
+    const forMessages = (Model) => (messageIds.length
+      ? Model.find({ userId: req.userId, messageId: { $in: messageIds } }).sort({ createdAt: 1 }).lean()
+      : []);
+    const [drafts, changes] = await Promise.all([forMessages(EmailDraft), forMessages(GithubChange)]);
+    for (const h of history) {
+      h.emailDrafts = drafts.filter((d) => d.messageId === h.messageId).map(publicDraft);
+      h.githubChanges = changes.filter((c) => c.messageId === h.messageId).map(publicChange);
+    }
 
     // Return in chronological order for display
     res.status(200).json({
@@ -190,6 +214,8 @@ router.delete('/conversation/:conversationId', async (req, res, next) => {
   try {
     const { conversationId } = req.params;
     const result = await ChatHistory.deleteMany({ userId: req.userId, conversationId });
+    await EmailDraft.deleteMany({ userId: req.userId, conversationId });
+    await GithubChange.deleteMany({ userId: req.userId, conversationId });
     res.status(200).json({
       success: true,
       message: 'Conversation deleted.',

@@ -486,6 +486,24 @@ class Collection {
         );
     }
 
+    /**
+     * Atomically set top-level fields on one document, only if it still matches
+     * `query`. Returns the updated document, or null if nothing matched (e.g.
+     * another request changed its status first).
+     */
+    async transition(query, fields) {
+        await this.ensure();
+        const params = [];
+        const where = buildWhere(query, params);
+        if (!where) throw new Error('transition needs a query');
+        params.push(JSON.stringify(toPlain(fields)));
+        const rows = await runQuery(
+            `UPDATE ${this.table} SET doc = doc || $${params.length}::jsonb WHERE ${where} RETURNING id, doc`,
+            params
+        );
+        return rows[0] ? this.rowToDoc(rows[0]) : null;
+    }
+
     async findOneAndUpdate(query, update, options = {}) {
         const res = await this._update(query, update, { upsert: options.upsert, many: false });
         const returnAfter = options.returnDocument === 'after' || options.new;
@@ -539,6 +557,7 @@ const collectionMap = {
     'Task': 'tasks',
     'Reminder': 'reminders',
     'ChatHistory': 'chathistories',
+    'EmailDraft': 'emaildrafts',
     'PersonalDocument': 'personaldocuments',
     'VectorDocument': 'vectordocuments'
 };
@@ -840,6 +859,10 @@ class ModelCompat {
 
     async updateMany(query, update, options = {}) {
         return (await this.getCollection()).updateMany(query, this.withTimestamps(update), options);
+    }
+
+    async transition(query, fields) {
+        return (await this.getCollection()).transition(query, fields);
     }
 
     async findByIdAndUpdate(id, update, options = {}) {

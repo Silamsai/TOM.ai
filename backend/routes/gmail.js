@@ -9,6 +9,8 @@ const router = express.Router();
 const axios = require('axios');
 const authMiddleware = require('../middleware/auth');
 const User = require('../models/User');
+const { rateLimit } = require('../middleware/rateLimit');
+const { sendDraft, updateDraft, cancelDraft } = require('../services/gmailService');
 
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 
@@ -122,5 +124,29 @@ router.get('/emails', authMiddleware, async (req, res) => {
     });
   }
 });
+
+// ============================================================
+// Email drafts written by the AI. Only these routes (the user's clicks) act on them.
+//   POST  /api/gmail/drafts/:id/send    → send exactly the { to, cc, subject, body } shown on the card
+//   PATCH /api/gmail/drafts/:id         → save edits
+//   POST  /api/gmail/drafts/:id/cancel  → discard
+// ============================================================
+const draftRoute = (action) => async (req, res, next) => {
+  try {
+    res.json({ success: true, data: await action(req) });
+  } catch (err) {
+    if (!err.userFacing) return next(err);
+    res.status(err.status).json({ success: false, message: err.message, draftStatus: err.draftStatus });
+  }
+};
+
+router.post('/drafts/:id/send', authMiddleware, rateLimit({ windowMs: 60_000, max: 10, keyPrefix: 'gmail-send' }), draftRoute(async (req) => {
+  const user = await User.findById(req.userId);
+  return sendDraft(user, req.params.id, req.body || {});
+}));
+
+router.patch('/drafts/:id', authMiddleware, draftRoute((req) => updateDraft(req.userId, req.params.id, req.body || {})));
+
+router.post('/drafts/:id/cancel', authMiddleware, draftRoute((req) => cancelDraft(req.userId, req.params.id)));
 
 module.exports = router;

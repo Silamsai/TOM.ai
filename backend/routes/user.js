@@ -2,8 +2,11 @@ const express = require('../config/expressCompat');
 const router = express.Router();
 const User = require('../models/User');
 const ChatHistory = require('../models/ChatHistory');
+const EmailDraft = require('../models/EmailDraft');
+const GithubChange = require('../models/GithubChange');
 const Task = require('../models/Task');
 const VectorDocument = require('../models/VectorDocument');
+const { canSendGmail } = require('../services/gmailService');
 const authMiddleware = require('../middleware/auth');
 
 router.use(authMiddleware);
@@ -67,7 +70,7 @@ router.get('/access', async (req, res, next) => {
         googleConnected: !!user.googleId,
         permissions: user.permissions || {},
         integrations: {
-          gmail: { enabled: !!user.permissions?.gmail, connected: isServiceConnected('gmail') },
+          gmail: { enabled: !!user.permissions?.gmail, connected: isServiceConnected('gmail'), canSend: canSendGmail(user) },
           calendar: { enabled: !!user.permissions?.calendar, connected: isServiceConnected('calendar') },
           tasks: { enabled: !!user.permissions?.tasks, connected: isServiceConnected('tasks') },
           drive: { enabled: !!user.permissions?.drive, connected: isServiceConnected('drive') },
@@ -105,6 +108,8 @@ router.get('/storage', async (req, res, next) => {
 router.delete('/chat-history', async (req, res, next) => {
   try {
     const result = await ChatHistory.deleteMany({ userId: req.userId });
+    await EmailDraft.deleteMany({ userId: req.userId });
+    await GithubChange.deleteMany({ userId: req.userId });
     res.json({
       success: true,
       message: 'Server chat history cleared.',

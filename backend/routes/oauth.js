@@ -3,6 +3,7 @@ const router = express.Router();
 const User = require('../models/User');
 const authMiddleware = require('../middleware/auth');
 const axios = require('axios');
+const { scopesAllowSending } = require('../services/gmailService');
 
 /**
  * Google OAuth Integration Routes for TOM.AI
@@ -15,7 +16,8 @@ const axios = require('axios');
  */
 
 const GOOGLE_SCOPES = {
-  gmail: 'https://www.googleapis.com/auth/gmail.readonly',
+  // Read, write, send and organise (no permanent delete). Sending still needs the user's click.
+  gmail: 'https://www.googleapis.com/auth/gmail.modify',
   calendar: 'https://www.googleapis.com/auth/calendar',
   tasks: 'https://www.googleapis.com/auth/tasks',
   drive: 'https://www.googleapis.com/auth/drive.readonly',
@@ -126,6 +128,7 @@ router.post('/google/connect-callback', authMiddleware, async (req, res, next) =
     if (hasGmail) {
       update['tokens.gmail'] = access_token;
       update['permissions.gmail'] = true;
+      update['permissions.gmailSend'] = scopesAllowSending(scopeStr);
     }
     if (hasCalendar) {
       update['tokens.calendar'] = access_token;
@@ -213,7 +216,7 @@ router.get('/google/callback', authMiddleware, async (req, res, next) => {
       grant_type: 'authorization_code',
     });
 
-    const { access_token, refresh_token } = tokenResponse.data;
+    const { access_token, refresh_token, scope } = tokenResponse.data;
 
     const update = {
       googleToken: access_token,
@@ -221,6 +224,7 @@ router.get('/google/callback', authMiddleware, async (req, res, next) => {
       'tokens.calendar': access_token,
       'tokens.tasks': access_token,
       'permissions.gmail': true,
+      'permissions.gmailSend': scopesAllowSending(scope),
       'permissions.calendar': true,
       'permissions.tasks': true,
     };
@@ -242,6 +246,7 @@ router.post('/revoke/gmail', authMiddleware, async (req, res, next) => {
     await User.findByIdAndUpdate(req.userId, {
       'tokens.gmail': null,
       'permissions.gmail': false,
+      'permissions.gmailSend': false,
     });
     res.status(200).json({ success: true, message: 'Gmail access revoked.' });
   } catch (error) {
@@ -306,6 +311,7 @@ router.post('/revoke/all-google', authMiddleware, async (req, res, next) => {
       'tokens.tasks': null,
       'tokens.drive': null,
       'permissions.gmail': false,
+      'permissions.gmailSend': false,
       'permissions.calendar': false,
       'permissions.tasks': false,
       'permissions.drive': false,

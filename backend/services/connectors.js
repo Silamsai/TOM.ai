@@ -5,9 +5,11 @@
  *   - has an OAuth config (the user approves access on the provider's own consent page)
  *   - stores its token under user.connectors[<id>]
  *   - exposes READ-ONLY tools the AI can call to answer questions about the user's data
+ *     (GitHub edits live in githubEditService.js and need the user's approval)
  *
  * Env vars (only connectors with both values set are offered to users):
- *   GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET   (optional GITHUB_SCOPES, default "read:user read:org")
+ *   GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET   (optional GITHUB_SCOPES, default "read:user read:org";
+ *                                              editing needs "repo", e.g. "repo read:user read:org")
  *   NOTION_CLIENT_ID / NOTION_CLIENT_SECRET
  *   SLACK_CLIENT_ID  / SLACK_CLIENT_SECRET
  */
@@ -45,9 +47,11 @@ const httpJson = async (url, { method = 'GET', headers = {}, body, form } = {}) 
 // ---------------------------------------------------------------------------
 // GitHub
 // ---------------------------------------------------------------------------
-const gh = (token, path, params) => {
+const gh = (token, path, params, { method, body } = {}) => {
   const qs = params ? `?${new URLSearchParams(params).toString()}` : '';
   return httpJson(`https://api.github.com${path}${qs}`, {
+    method,
+    body,
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
   });
 };
@@ -91,14 +95,28 @@ const github = {
     },
     {
       name: 'github_read_file',
-      description: 'Read a file (or list a folder) from a GitHub repository the user can access.',
-      parameters: { type: 'object', properties: { repo: { type: 'string', description: 'owner/name' }, path: { type: 'string', description: 'File or folder path; empty for repo root (README is a good start).' }, ref: { type: 'string', description: 'Branch or commit (optional).' } }, required: ['repo'] },
+      description: 'Read a file (or list a folder) from a GitHub repository the user can access. Long files come in parts: continue with startLine = nextLine.',
+      parameters: { type: 'object', properties: { repo: { type: 'string', description: 'owner/name' }, path: { type: 'string', description: 'File or folder path; empty for repo root (README is a good start).' }, ref: { type: 'string', description: 'Branch or commit (optional).' }, startLine: { type: 'integer', description: 'First line to read, for long files (default 1).' } }, required: ['repo'] },
       async run(conn, args) {
         const path = String(args.path || '').replace(/^\/+/, '');
         const data = await gh(conn.accessToken, `/repos/${args.repo}/contents/${encodeURI(path)}`, args.ref ? { ref: args.ref } : undefined);
         if (Array.isArray(data)) return { folder: path || '/', entries: data.map((e) => ({ name: e.name, type: e.type, path: e.path })) };
         if (data.encoding === 'base64' && data.content) {
-          return { path: data.path, size: data.size, content: clip(Buffer.from(data.content, 'base64').toString('utf-8')) };
+          const lines = Buffer.from(data.content, 'base64').toString('utf-8').split('\n');
+          const first = Math.max(1, Math.floor(Number(args.startLine)) || 1);
+          let next = first - 1;
+          for (let size = 0; next < lines.length; next++) {
+            size += lines[next].length + 1;
+            if (size > MAX_TEXT && next >= first) break;
+          }
+          return {
+            path: data.path,
+            size: data.size,
+            totalLines: lines.length,
+            startLine: first,
+            ...(next < lines.length ? { nextLine: next + 1 } : {}),
+            content: clip(lines.slice(first - 1, next).join('\n')),
+          };
         }
         return { path: data.path, note: 'File is too large or not text.', url: data.html_url };
       },
@@ -281,4 +299,4 @@ const getConnectorTools = (user) => {
   return out;
 };
 
-module.exports = { CONNECTORS, getCredentials, isConfigured, getConnectorTools };
+module.exports = { CONNECTORS, getCredentials, isConfigured, getConnectorTools, githubApi: gh };

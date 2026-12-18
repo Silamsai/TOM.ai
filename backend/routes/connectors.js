@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const authMiddleware = require('../middleware/auth');
 const { CONNECTORS, getCredentials, isConfigured } = require('../services/connectors');
+const { canEditGithub, scopesAllowEditing } = require('../services/githubEditService');
 
 /**
  * Third-party connectors (GitHub, Notion, Slack)
@@ -61,6 +62,9 @@ router.get('/status', async (req, res, next) => {
         connectedAt: conn?.connectedAt || null,
       };
     }
+    data.github.canEdit = canEditGithub(user);
+    // Reconnecting only helps if the app asks GitHub for write access
+    data.github.editAvailable = scopesAllowEditing(process.env.GITHUB_SCOPES);
     res.json({ success: true, data });
   } catch (err) {
     next(err);

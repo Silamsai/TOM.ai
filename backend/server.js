@@ -17,6 +17,7 @@ const userRoutes = require('./routes/user');
 const ragRoutes = require('./routes/rag');
 const imageRoutes = require('./routes/image');
 const connectorRoutes = require('./routes/connectors');
+const githubRoutes = require('./routes/github');
 
 const app = new Hono();
 
@@ -115,6 +116,7 @@ mountRouter(app, '/api/user', userRoutes);
 mountRouter(app, '/api/rag', ragRoutes);
 mountRouter(app, '/api/image', imageRoutes);
 mountRouter(app, '/api/connectors', connectorRoutes);
+mountRouter(app, '/api/github', githubRoutes);
 
 // Health Check
 app.get('/api/health', async (c) => {

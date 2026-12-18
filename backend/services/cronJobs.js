@@ -4,13 +4,6 @@ const User = require('../models/User');
 const TempOTP = require('../models/TempOTP');
 const { sendTaskReminderEmail } = require('./emailService');
 
-const escapeHtml = (value) =>
-  String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
 /**
  * Process Task HH:MM reminders (IST) and Reminder documents by scheduledTime.
  * Task reminders: if a minute is missed, still fire within a 2-minute grace window
@@ -49,12 +42,7 @@ const checkReminders = async () => {
     for (const task of dueTasks) {
       if (!task.userId || !task.userId.email) continue;
       try {
-        const safeTask = {
-          ...task.toObject?.() || task,
-          taskName: escapeHtml(task.taskName),
-          description: task.description ? escapeHtml(task.description) : '',
-        };
-        await sendTaskReminderEmail(task.userId.email, safeTask);
+        await sendTaskReminderEmail(task.userId.email, task);
         task.notified = true;
         await task.save();
         console.log(`[Cron] Sent task reminder: "${task.taskName}" → ${task.userId.email}`);
@@ -83,7 +71,7 @@ const checkReminders = async () => {
 
         if (reminder.notificationType === 'email' || !reminder.notificationType) {
           await sendTaskReminderEmail(user.email, {
-            taskName: escapeHtml(reminder.message),
+            taskName: reminder.message,
             description: reminder.taskId ? 'Linked task reminder' : '',
           });
         }

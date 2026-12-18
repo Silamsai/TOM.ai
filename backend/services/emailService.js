@@ -1,272 +1,91 @@
-const { Resend } = require('resend');
+/**
+ * emailService.js — sends tom.ai's own emails (codes, password, tasks).
+ * Emails the AI writes for a user go through that user's Gmail instead: see gmailService.js.
+ *
+ * Transport:
+ *   1. Gmail SMTP  → GMAIL_USER + GMAIL_APP_PASSWORD (https://myaccount.google.com/apppasswords)
+ *   2. SendGrid    → SENDGRID_API_KEY (optional, used only if Gmail isn't set up)
+ */
+const tls = require('node:tls');
+const nodemailer = require('nodemailer');
 const axios = require('axios');
-const { OTP_VALIDITY_MINUTES } = require('../config/constants');
+const templates = require('./emailTemplates');
+const { LOGO_CID, LOGO_PNG_BASE64 } = require('./emailLogo');
 
-// ---- Startup credential check -----------------------------------------------
-console.log(`[EmailService] Providers loaded:`);
-console.log(` - SENDGRID_API_KEY: ${process.env.SENDGRID_API_KEY ? 'SET ✅' : '⚠️ NOT SET'}`);
-console.log(` - RESEND_API_KEY: ${process.env.RESEND_API_KEY ? 'SET ✅' : '⚠️ NOT SET'}`);
-console.log(` - GMAIL_USER: ${process.env.GMAIL_USER || '⚠️ NOT SET'}`);
+const SENDER_NAME = 'tom.ai';
+const SMTP_HOST = 'smtp.gmail.com';
+const SMTP_PORT = 465;
 
 /**
- * Sends an email using:
- * 1. SendGrid API (Preferred for custom recipients without owning a domain, uses HTTP port 443)
- * 2. Resend API (HTTPS-based, requires verified domain for sending to arbitrary users)
- * 3. Gmail SMTP (Fallback for local dev, blocked by Render Free tier)
+ * Nodemailer connects to a resolved IP address, which Cloudflare Workers refuses.
+ * Opening the TLS connection by host name works, so we hand it a ready socket.
  */
-const sendMail = async ({ from, to, subject, html }) => {
-  // ── 1. SendGrid API ──
-  if (process.env.SENDGRID_API_KEY) {
-    try {
-      const fromEmail = process.env.GMAIL_USER || 'TomAi.alerts@gmail.com';
-      await axios.post('https://api.sendgrid.com/v3/mail/send', {
-        personalizations: [{ to: [{ email: to }] }],
-        from: { email: fromEmail, name: 'TOM.AI' },
-        subject,
-        content: [{ type: 'text/html', value: html }]
-      }, {
-        headers: {
-          'Authorization': `Bearer ${process.env.SENDGRID_API_KEY}`,
-          'Content-Type': 'application/json'
-        }
-      });
-      console.log(`[EmailService] ✅ Email sent via SendGrid API to: ${to}`);
-      return;
-    } catch (err) {
-      const errMsg = err.response?.data ? JSON.stringify(err.response.data) : err.message;
-      console.error('[EmailService] SendGrid API error:', errMsg);
-      throw new Error(`SendGrid API error: ${errMsg}`);
+const getSocket = (_options, callback) => {
+  const socket = tls.connect({ host: SMTP_HOST, port: SMTP_PORT, servername: SMTP_HOST });
+  const onError = (err) => callback(err);
+  socket.once('error', onError);
+  socket.once('secureConnect', () => {
+    socket.removeListener('error', onError);
+    callback(null, { connection: socket, secured: true });
+  });
+};
+
+const sendWithGmail = async ({ user, pass, to, subject, html, text }) => {
+  const transport = nodemailer.createTransport({
+    host: SMTP_HOST, port: SMTP_PORT, secure: true, getSocket, auth: { user, pass },
+  });
+  try {
+    await transport.sendMail({
+      from: { name: SENDER_NAME, address: user },
+      to,
+      subject,
+      html,
+      text,
+      attachments: [{ filename: 'logo.png', content: LOGO_PNG_BASE64, encoding: 'base64', cid: LOGO_CID, contentType: 'image/png', contentDisposition: 'inline' }],
+    });
+  } catch (err) {
+    if (err.code === 'EAUTH') {
+      throw new Error('Gmail rejected the login. Check GMAIL_USER and GMAIL_APP_PASSWORD (an app password, not your normal password).');
     }
+    throw err;
   }
+};
 
-  // ── 2. Resend API ──
-  if (process.env.RESEND_API_KEY) {
-    try {
-      const resend = new Resend(process.env.RESEND_API_KEY);
-      const { error } = await resend.emails.send({
-        from: process.env.RESEND_FROM || 'TOM.AI <onboarding@resend.dev>',
-        to,
-        subject,
-        html,
-      });
-      if (error) {
-        console.error('[EmailService] Resend error:', error);
-        throw new Error(`Resend API error: ${error.message}`);
-      }
-      console.log(`[EmailService] ✅ Email sent via Resend to: ${to}`);
-      return;
-    } catch (err) {
-      console.error('[EmailService] Resend exception:', err.message);
-      throw err;
-    }
+const sendWithSendGrid = async ({ to, subject, html, text }) => {
+  try {
+    await axios.post('https://api.sendgrid.com/v3/mail/send', {
+      personalizations: [{ to: [{ email: to }] }],
+      from: { email: process.env.GMAIL_USER || 'TomAi.alerts@gmail.com', name: SENDER_NAME },
+      subject,
+      content: [{ type: 'text/plain', value: text }, { type: 'text/html', value: html }],
+      attachments: [{ filename: 'logo.png', content: LOGO_PNG_BASE64, type: 'image/png', disposition: 'inline', content_id: LOGO_CID }],
+    }, { headers: { Authorization: `Bearer ${process.env.SENDGRID_API_KEY}` } });
+  } catch (err) {
+    throw new Error(`SendGrid API error: ${err.response?.data ? JSON.stringify(err.response.data) : err.message}`);
   }
-
-  // ── 3. Fallback warning ──
-  console.warn('[EmailService] SMTP fallback is not supported in serverless workers. Please configure SendGrid or Resend API keys.');
-  throw new Error('Email service not configured (no SendGrid or Resend credentials).');
 };
 
-// ---- HTML Templates ---------------------------------------------------------
+const sendMail = async (to, message) => {
+  const user = (process.env.GMAIL_USER || '').trim();
+  const pass = (process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, ''); // Google shows it with spaces
 
-const otpEmailTemplate = (otp, title, subtitle) => `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8" />
-  <style>
-    body { font-family: Arial, sans-serif; background: #0f0f1a; margin: 0; padding: 20px; }
-    .container { max-width: 520px; margin: auto; background: #1a1a2e; border-radius: 12px; overflow: hidden; }
-    .header { background: linear-gradient(135deg, #6366f1, #8b5cf6); padding: 32px; text-align: center; }
-    .header h1 { color: #fff; margin: 0; font-size: 28px; letter-spacing: 1px; }
-    .body { padding: 32px; color: #d1d5db; }
-    .body p { line-height: 1.7; }
-    .otp-box { background: #0f0f1a; border: 2px solid #6366f1; border-radius: 10px;
-               text-align: center; padding: 20px; margin: 24px 0; }
-    .otp { font-size: 42px; font-weight: 700; letter-spacing: 10px; color: #a78bfa; }
-    .validity { font-size: 13px; color: #9ca3af; margin-top: 8px; }
-    .footer { padding: 20px 32px; text-align: center; font-size: 12px; color: #4b5563; border-top: 1px solid #2d2d4a; }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <div class="header"><h1>🤖 TOM.AI</h1></div>
-    <div class="body">
-      <h2 style="color:#e5e7eb;">${title}</h2>
-      <p>${subtitle}</p>
-      <div class="otp-box">
-        <div class="otp">${otp}</div>
-        <div class="validity">Valid for ${OTP_VALIDITY_MINUTES} minutes</div>
-      </div>
-      <p>If you did not request this, you can safely ignore this email.</p>
-    </div>
-    <div class="footer">© ${new Date().getFullYear()} TOM.AI · Do not reply to this email.</div>
-  </div>
-</body>
-</html>
-`;
-
-// ---- Exported Functions -----------------------------------------------------
-
-const sendOTPEmail = async (email, otp) => {
-  await sendMail({
-    from: `"TOM.AI" <${process.env.GMAIL_USER || 'noreply@tomai.com'}>`,
-    to: email,
-    subject: '🔐 TOM.AI - Email Verification OTP',
-    html: otpEmailTemplate(
-      otp,
-      'Verify Your Email',
-      'Use the one-time password below to verify your email address and complete your TOM.AI account setup.'
-    ),
-  });
-};
-
-const sendPasswordResetEmail = async (email, otp) => {
-  await sendMail({
-    from: `"TOM.AI" <${process.env.GMAIL_USER || 'noreply@tomai.com'}>`,
-    to: email,
-    subject: '🔐 TOM.AI - Password Reset OTP',
-    html: otpEmailTemplate(
-      otp,
-      'Reset Your Password',
-      'You requested a password reset for your TOM.AI account. Use the OTP below to proceed.'
-    ),
-  });
-};
-
-const sendConfirmationEmail = async (email) => {
-  const html = `
-  <!DOCTYPE html>
-  <html>
-  <head>
-    <meta charset="UTF-8" />
-    <style>
-      body { font-family: Arial, sans-serif; background: #0f0f1a; margin: 0; padding: 20px; }
-      .container { max-width: 520px; margin: auto; background: #1a1a2e; border-radius: 12px; overflow: hidden; }
-      .header { background: linear-gradient(135deg, #10b981, #059669); padding: 32px; text-align: center; }
-      .header h1 { color: #fff; margin: 0; font-size: 28px; }
-      .body { padding: 32px; color: #d1d5db; line-height: 1.7; }
-      .footer { padding: 20px 32px; text-align: center; font-size: 12px; color: #4b5563; border-top: 1px solid #2d2d4a; }
-    </style>
-  </head>
-  <body>
-    <div class="container">
-      <div class="header"><h1>✅ TOM.AI</h1></div>
-      <div class="body">
-        <h2 style="color:#e5e7eb;">Password Reset Successful</h2>
-        <p>Your TOM.AI account password has been successfully reset.</p>
-        <p>If you did not perform this action, please contact support immediately.</p>
-      </div>
-      <div class="footer">© ${new Date().getFullYear()} TOM.AI</div>
-    </div>
-  </body>
-  </html>`;
-
-  await sendMail({
-    from: `"TOM.AI" <${process.env.GMAIL_USER || 'noreply@tomai.com'}>`,
-    to: email,
-    subject: '✅ TOM.AI - Password Reset Successful',
-    html,
-  });
-};
-
-const sendTaskReminderEmail = async (email, task) => {
-  const html = `
-  <!DOCTYPE html>
-  <html>
-  <head>
-    <meta charset="UTF-8" />
-    <style>
-      body { font-family: Arial, sans-serif; background: #0f0f1a; margin: 0; padding: 20px; }
-      .container { max-width: 520px; margin: auto; background: #1a1a2e; border-radius: 12px; overflow: hidden; }
-      .header { background: linear-gradient(135deg, #f59e0b, #d97706); padding: 32px; text-align: center; }
-      .header h1 { color: #fff; margin: 0; font-size: 28px; }
-      .body { padding: 32px; color: #d1d5db; line-height: 1.7; }
-      .task-box { background: #0f0f1a; border: 2px solid #f59e0b; border-radius: 10px; padding: 20px; margin: 24px 0; }
-      .task-title { font-size: 20px; font-weight: bold; color: #fbbf24; margin-bottom: 8px; }
-      .task-desc { font-size: 14px; color: #9ca3af; }
-      .footer { padding: 20px 32px; text-align: center; font-size: 12px; color: #4b5563; border-top: 1px solid #2d2d4a; }
-    </style>
-  </head>
-  <body>
-    <div class="container">
-      <div class="header"><h1>⏰ Task Reminder</h1></div>
-      <div class="body">
-        <h2 style="color:#e5e7eb;">It's time for your task!</h2>
-        <p>This is a friendly reminder from TOM.AI for your scheduled task.</p>
-        <div class="task-box">
-          <div class="task-title">${task.taskName}</div>
-          ${task.description ? `<div class="task-desc">${task.description}</div>` : ''}
-        </div>
-        <p>Head over to TOM.AI to mark it as complete!</p>
-      </div>
-      <div class="footer">© ${new Date().getFullYear()} TOM.AI</div>
-    </div>
-  </body>
-  </html>`;
-
-  await sendMail({
-    from: `"TOM.AI" <${process.env.GMAIL_USER || 'noreply@tomai.com'}>`,
-    to: email,
-    subject: `⏰ Reminder: ${task.taskName}`,
-    html,
-  });
-};
-
-const sendTaskCreatedEmail = async (email, task) => {
-  const html = `
-  <!DOCTYPE html>
-  <html>
-  <head>
-    <meta charset="UTF-8" />
-    <style>
-      body { font-family: Arial, sans-serif; background: #0f0f1a; margin: 0; padding: 20px; }
-      .container { max-width: 520px; margin: auto; background: #1a1a2e; border-radius: 12px; overflow: hidden; }
-      .header { background: linear-gradient(135deg, #6366f1, #8b5cf6); padding: 32px; text-align: center; }
-      .header h1 { color: #fff; margin: 0; font-size: 28px; }
-      .body { padding: 32px; color: #d1d5db; line-height: 1.7; }
-      .task-box { background: #0f0f1a; border: 2px solid #6366f1; border-radius: 10px; padding: 20px; margin: 24px 0; }
-      .task-title { font-size: 20px; font-weight: bold; color: #a78bfa; margin-bottom: 8px; }
-      .task-desc { font-size: 14px; color: #9ca3af; margin-bottom: 12px; }
-      .task-meta { font-size: 12px; color: #6b7280; display: flex; flex-direction: column; gap: 4px; }
-      .task-meta span { display: block; }
-      .footer { padding: 20px 32px; text-align: center; font-size: 12px; color: #4b5563; border-top: 1px solid #2d2d4a; }
-    </style>
-  </head>
-  <body>
-    <div class="container">
-      <div class="header"><h1>📝 Task Created</h1></div>
-      <div class="body">
-        <h2 style="color:#e5e7eb;">New Task Added via TOM.AI</h2>
-        <p>A new task has been successfully created in your task manager through your AI assistant conversation.</p>
-        <div class="task-box">
-          <div class="task-title">${task.taskName}</div>
-          ${task.description ? `<div class="task-desc">${task.description}</div>` : ''}
-          <div class="task-meta">
-            ${task.dueDate ? `<span><strong>Due Date:</strong> ${new Date(task.dueDate).toLocaleDateString()}</span>` : ''}
-            ${task.reminderTime ? `<span><strong>Reminder:</strong> ${task.reminderTime}</span>` : ''}
-            <span><strong>Priority:</strong> ${task.priority.toUpperCase()}</span>
-          </div>
-        </div>
-        <p>You can view, edit, or complete this task in your Task Manager.</p>
-      </div>
-      <div class="footer">© ${new Date().getFullYear()} TOM.AI</div>
-    </div>
-  </body>
-  </html>`;
-
-  await sendMail({
-    from: `"TOM.AI" <${process.env.GMAIL_USER || 'noreply@tomai.com'}>`,
-    to: email,
-    subject: `📝 Task Created: ${task.taskName}`,
-    html,
-  });
+  let provider;
+  if (user && pass) {
+    provider = 'Gmail';
+    await sendWithGmail({ user, pass, to, ...message });
+  } else if (process.env.SENDGRID_API_KEY) {
+    provider = 'SendGrid';
+    await sendWithSendGrid({ to, ...message });
+  } else {
+    throw new Error('Email is not set up: add GMAIL_USER and GMAIL_APP_PASSWORD to the backend.');
+  }
+  console.log(`[EmailService] Sent via ${provider}: ${to}`);
 };
 
 module.exports = {
-  sendOTPEmail,
-  sendPasswordResetEmail,
-  sendConfirmationEmail,
-  sendTaskReminderEmail,
-  sendTaskCreatedEmail
+  sendOTPEmail: (email, otp) => sendMail(email, templates.verifyEmail(otp)),
+  sendPasswordResetEmail: (email, otp) => sendMail(email, templates.resetPassword(otp)),
+  sendConfirmationEmail: (email) => sendMail(email, templates.passwordChanged()),
+  sendTaskReminderEmail: (email, task) => sendMail(email, templates.taskReminder(task)),
+  sendTaskCreatedEmail: (email, task) => sendMail(email, templates.taskCreated(task)),
 };
-

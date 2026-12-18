@@ -63,6 +63,7 @@ const userSchema = new mongoose.Schema(
     },
     permissions: {
       gmail: { type: Boolean, default: false },
+      gmailSend: { type: Boolean, default: false }, // Google granted a scope that allows sending
       calendar: { type: Boolean, default: false },
       tasks: { type: Boolean, default: false },
       drive: { type: Boolean, default: false },
